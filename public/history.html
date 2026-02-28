@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="id">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Riwayat Pembayaran - WhatsApp Gateway</title>
+    <link rel="icon" type="image/x-icon" href="/favicon.ico">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        body { background-color: #f8f9fa; overflow-x: hidden; }
+
+        /* --- LAYOUT UTAMA (Sama dengan Dashboard) --- */
+        #sidebar-wrapper { min-height: 100vh; margin-left: -15rem; transition: margin .25s ease-out; background: #fff; border-right: 1px solid #dee2e6; }
+        #sidebar-wrapper .sidebar-heading { padding: 1.2rem; font-size: 1.2rem; font-weight: bold; color: #00a884; border-bottom: 1px solid #dee2e6; }
+        #sidebar-wrapper .list-group-item { border: none; padding: 1rem 1.2rem; }
+        #sidebar-wrapper .list-group-item.active { background-color: #f0f2f5; color: #00a884; font-weight: bold; border-left: 4px solid #00a884; }
+        #page-content-wrapper { min-width: 100vw; }
+        body.sb-sidenav-toggled #sidebar-wrapper { margin-left: 0; }
+
+        @media (min-width: 768px) {
+            #sidebar-wrapper { margin-left: 0; }
+            #page-content-wrapper { min-width: 0; width: 100%; }
+            body.sb-sidenav-toggled #sidebar-wrapper { margin-left: -15rem; }
+        }
+
+        .card-custom { border: none; box-shadow: 0 0.125rem 0.25rem rgba(0, 0, 0, 0.075); border-radius: 10px; }
+    </style>
+    <script src="js/sidebar.js"></script>
+</head>
+
+<body>
+    <div class="d-flex" id="wrapper">
+        <div id="sidebar-wrapper">
+            <div class="sidebar-heading"><i class="fab fa-whatsapp"></i> WA Gateway</div>
+            <div class="list-group list-group-flush">
+                <div class="text-center p-3"><i class="fas fa-spinner fa-spin"></i> Loading...</div>
+            </div>
+        </div>
+
+        <div id="page-content-wrapper">
+            <nav class="navbar navbar-expand-lg navbar-light bg-white border-bottom px-3">
+                <button class="btn btn-sm btn-outline-secondary" id="menu-toggle"><i class="fas fa-bars"></i></button>
+                
+                <div class="ms-auto d-flex align-items-center gap-3">
+                    <a href="pricing.html" class="text-decoration-none text-dark" title="Top Up Paket">
+                        <div class="bg-light px-3 py-1 rounded-pill border hover-shadow">
+                            <i class="fas fa-coins text-warning me-1"></i> 
+                            <span id="userCredits" class="fw-bold">0</span> Credits
+                        </div>
+                    </a>
+                    <a href="profile.html" class="fw-bold text-secondary text-decoration-none" title="Lihat Profil">
+                        <i class="fas fa-user-circle me-1"></i> <span id="userNameDisplay">User</span>
+                    </a>
+                </div>
+            </nav>
+
+            <div class="container-fluid px-4 py-4">
+                <div class="d-flex justify-content-between align-items-center mb-4">
+                    <h3 class="mb-0"><i class="fas fa-file-invoice-dollar text-primary me-2"></i> Riwayat Pembayaran</h3>
+                    <a href="pricing.html" class="btn btn-success"><i class="fas fa-shopping-cart"></i> Beli Paket Baru</a>
+                </div>
+
+                <div class="card card-custom">
+                    <div class="card-body p-0">
+                        <div class="table-responsive">
+                            <table class="table table-hover align-middle mb-0">
+                                <thead class="table-light">
+                                    <tr>
+                                        <th class="ps-4">Tanggal</th>
+                                        <th>Order ID</th>
+                                        <th>Paket</th>
+                                        <th>Siklus</th>
+                                        <th>Total Bayar</th>
+                                        <th class="text-center pe-4">Status</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="historyTable">
+                                    <tr><td colspan="6" class="text-center py-4 text-muted"><i class="fas fa-spinner fa-spin"></i> Memuat data...</td></tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        // Sidebar Toggle Logic
+        document.getElementById("menu-toggle").addEventListener("click", function (e) {
+            e.preventDefault();
+            document.body.classList.toggle("sb-sidenav-toggled");
+        });
+
+        // Init User Info
+        document.addEventListener('DOMContentLoaded', () => {
+            const username = localStorage.getItem('username') || 'Admin';
+            const credits = localStorage.getItem('credits') || '0';
+            
+            if (document.getElementById('userNameDisplay')) document.getElementById('userNameDisplay').innerText = username;
+            if (document.getElementById('userCredits')) document.getElementById('userCredits').innerText = credits;
+        });
+
+        const API = '/api/payment'; 
+        const token = localStorage.getItem('token');
+        if(!token) window.location.href = 'login.html';
+
+        // Format Rupiah
+        function formatRupiah(angka) {
+            return new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', minimumFractionDigits: 0 }).format(angka);
+        }
+
+        // Format Tanggal (Contoh: 25 Feb 2026, 14:30)
+        function formatDate(dateString) {
+            const options = { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' };
+            return new Date(dateString).toLocaleDateString('id-ID', options);
+        }
+
+        async function loadHistory() {
+            try {
+                const res = await fetch(`${API}/history`, { 
+                    headers: { 'Authorization': 'Bearer ' + token } 
+                });
+                
+                const data = await res.json();
+                const tbody = document.getElementById('historyTable');
+
+                if (data.length === 0) {
+                    tbody.innerHTML = '<tr><td colspan="6" class="text-center py-5 text-muted">Belum ada riwayat transaksi.</td></tr>';
+                    return;
+                }
+
+                tbody.innerHTML = data.map(trx => {
+                    // Badge Status Color
+                    let badgeClass = 'bg-secondary';
+                    let statusText = trx.status.toUpperCase();
+                    
+                    if (trx.status === 'success') badgeClass = 'bg-success';
+                    else if (trx.status === 'pending') badgeClass = 'bg-warning text-dark';
+                    else if (trx.status === 'failed') badgeClass = 'bg-danger';
+
+                    // Billing Cycle Text
+                    let cycleText = trx.billing_cycle === 12 ? '1 Tahun' : `${trx.billing_cycle} Bulan`;
+
+                    return `
+                        <tr>
+                            <td class="ps-4 text-muted small">${formatDate(trx.created_at)}</td>
+                            <td class="fw-bold font-monospace small">${trx.merchant_order_id}</td>
+                            <td class="fw-bold text-dark">${trx.package_name || '-'}</td>
+                            <td>${cycleText}</td>
+                            <td class="fw-bold text-success">${formatRupiah(trx.amount)}</td>
+                            <td class="text-center pe-4">
+                                <span class="badge ${badgeClass} rounded-pill px-3 py-2">${statusText}</span>
+                            </td>
+                        </tr>
+                    `;
+                }).join('');
+
+            } catch (error) {
+                console.error("Gagal memuat riwayat:", error);
+                document.getElementById('historyTable').innerHTML = '<tr><td colspan="6" class="text-center py-4 text-danger">Gagal memuat data transaksi.</td></tr>';
+            }
+        }
+
+        // Init Load
+        loadHistory();
+    </script>
+</body>
+
+</html>

@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="id">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dashboard - WhatsApp Gateway</title>
+    <link rel="icon" type="image/x-icon" href="/favicon.ico">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        body {
+            background-color: #f8f9fa;
+            overflow-x: hidden;
+        }
+
+        #sidebar-wrapper {
+            min-height: 100vh;
+            margin-left: -15rem;
+            transition: margin .25s ease-out;
+            background: #fff;
+            border-right: 1px solid #dee2e6;
+        }
+
+        #sidebar-wrapper .sidebar-heading {
+            padding: 1.2rem;
+            font-size: 1.2rem;
+            font-weight: bold;
+            color: #00a884;
+            border-bottom: 1px solid #dee2e6;
+        }
+
+        #sidebar-wrapper .list-group-item {
+            border: none;
+            padding: 1rem 1.2rem;
+        }
+
+        #sidebar-wrapper .list-group-item.active {
+            background-color: #f0f2f5;
+            color: #00a884;
+            font-weight: bold;
+            border-left: 4px solid #00a884;
+        }
+
+        #page-content-wrapper {
+            min-width: 100vw;
+        }
+
+        body.sb-sidenav-toggled #sidebar-wrapper {
+            margin-left: 0;
+        }
+
+        @media (min-width: 768px) {
+            #sidebar-wrapper {
+                margin-left: 0;
+            }
+
+            #page-content-wrapper {
+                min-width: 0;
+                width: 100%;
+            }
+
+            body.sb-sidenav-toggled #sidebar-wrapper {
+                margin-left: -15rem;
+            }
+        }
+
+        .card-custom {
+            border: none;
+            box-shadow: 0 0.125rem 0.25rem rgba(0, 0, 0, 0.075);
+            border-radius: 10px;
+        }
+
+        .status-badge {
+            font-size: 0.8rem;
+            padding: 5px 10px;
+            border-radius: 20px;
+        }
+    </style>
+    <script src="https://cdn.socket.io/4.7.2/socket.io.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/qrcode/build/qrcode.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    <script src="js/sidebar.js"></script>
+</head>
+
+<body>
+    <div class="d-flex" id="wrapper">
+        <div id="sidebar-wrapper">
+            <div class="sidebar-heading"><i class="fab fa-whatsapp"></i> WA Gateway</div>
+            <div class="list-group list-group-flush">
+                <div class="text-center p-3"><i class="fas fa-spinner fa-spin"></i> Loading...</div>
+            </div>
+        </div>
+
+        <div id="page-content-wrapper">
+            <nav class="navbar navbar-expand-lg navbar-light bg-white border-bottom px-3">
+                <button class="btn btn-sm btn-outline-secondary" id="menu-toggle"><i class="fas fa-bars"></i></button>
+                
+                <div class="ms-auto d-flex align-items-center gap-3">
+                    <a href="pricing.html" class="text-decoration-none text-dark" title="Top Up Paket">
+                        <div class="bg-light px-3 py-1 rounded-pill border hover-shadow">
+                            <i class="fas fa-coins text-warning me-1"></i> 
+                            <span id="userCredits" class="fw-bold">0</span> Credits
+                        </div>
+                    </a>
+                    <a href="profile.html" class="fw-bold text-secondary text-decoration-none" title="Lihat Profil">
+                        <i class="fas fa-user-circle me-1"></i> <span id="userNameDisplay">User</span>
+                    </a>
+                </div>
+            </nav>
+
+            <div class="container-fluid px-4 py-4">
+                <h3 class="mb-4">Daftar API Key Anda</h3>
+                
+                <div class="row">
+                    <div class="col-lg-6 mb-4">
+                        <div class="card border-0 shadow-sm h-100">
+                            <div class="card-header bg-white fw-bold py-3 d-flex justify-content-between align-items-center">
+                                <span>Daftar API Key Anda</span>
+                                <button class="btn btn-sm btn-primary" onclick="showGenerateModal()"><i class="fas fa-plus"></i> Generate Key</button>
+                            </div>
+                            <div class="card-body p-0">
+                                <div class="table-responsive">
+                                    <table class="table table-hover mb-0 align-middle">
+                                        <thead class="bg-light">
+                                            <tr>
+                                                <th class="ps-3">Account WA</th>
+                                                <th>API Key (Token)</th>
+                                                <th class="text-end pe-3">Aksi</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody id="apiKeyTable">
+                                            <tr><td colspan="3" class="text-center py-4">Memuat data...</td></tr>
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+        
+                    <div class="col-lg-6 mb-4">
+                        <div class="card border-0 shadow-sm h-100">
+                            <div class="card-header bg-white fw-bold py-3">
+                                <i class="fas fa-book me-1"></i> Dokumentasi API
+                            </div>
+                            <div class="card-body">
+                                <p class="small text-muted">Gunakan endpoint ini untuk mengirim pesan dari website/aplikasi Anda (Misal: Notifikasi OTP, Billing, dll).</p>
+                                
+                                <h6 class="fw-bold text-success mt-3">Endpoint URL (POST)</h6>
+                                <div class="bg-light p-2 rounded border mb-3 text-break">
+                                    <code>http://localhost:3000/wa/v1/send-message</code>
+                                </div>
+        
+                                <h6 class="fw-bold">Headers</h6>
+                                <ul class="small mb-3">
+                                    <li><code>Content-Type: application/json</code></li>
+                                    <li><code>x-api-key: [API_KEY_ANDA]</code></li>
+                                </ul>
+        
+                                <h6 class="fw-bold">Body (JSON)</h6>
+                                <pre class="code-block">{
+          "number": "081234567890",
+          "message": "Halo, ini pesan dari sistem otomatis."
+        }</pre>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal fade" id="modalGenerate" tabindex="-1">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title">Generate API Key</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <label class="form-label">Pilih Perangkat Pengirim</label>
+                    <select id="accountSelect" class="form-select mb-3">
+                        <option value="">Memuat perangkat...</option>
+                    </select>
+                    <button class="btn btn-primary w-100" onclick="generateKey()">Generate Sekarang</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        const API = '/wa'; 
+        const token = localStorage.getItem('token');
+        if(!token) window.location.href = 'login.html';
+
+        const modal = new bootstrap.Modal(document.getElementById('modalGenerate'));
+
+        async function loadKeys() {
+            try {
+                const res = await fetch(`${API}/api-keys`, { headers: { Authorization: 'Bearer ' + token } });
+                const keys = await res.json();
+                
+                const tbody = document.getElementById('apiKeyTable');
+                if(keys.length === 0) {
+                    tbody.innerHTML = '<tr><td colspan="3" class="text-center py-4 text-muted small">Belum ada API Key.</td></tr>';
+                    return;
+                }
+
+                tbody.innerHTML = keys.map(k => `
+                    <tr>
+                        <td class="ps-3 fw-bold">${k.account_name}</td>
+                        <td>
+                            <div class="input-group input-group-sm" style="width: 250px;">
+                                <input type="text" class="form-control bg-white text-muted" value="${k.api_key}" readonly>
+                                <button class="btn btn-outline-secondary" onclick="copyToClipboard('${k.api_key}')" title="Copy"><i class="fas fa-copy"></i></button>
+                            </div>
+                        </td>
+                        <td class="text-end pe-3">
+                            <button class="btn btn-sm btn-danger" onclick="deleteKey(${k.id})"><i class="fas fa-trash"></i></button>
+                        </td>
+                    </tr>
+                `).join('');
+            } catch(e) {}
+        }
+
+        async function showGenerateModal() {
+            try {
+                const res = await fetch(`${API}/accounts`, { headers: { Authorization: 'Bearer ' + token } });
+                const accounts = await res.json();
+                
+                const select = document.getElementById('accountSelect');
+                select.innerHTML = '<option value="">-- Pilih Nomor WhatsApp --</option>' + 
+                    accounts.map(acc => `<option value="${acc.id}">${acc.name} (${acc.status})</option>`).join('');
+                
+                modal.show();
+            } catch (error) {}
+        }
+
+        async function generateKey() {
+            const accId = document.getElementById('accountSelect').value;
+            if(!accId) return alert('Pilih akun dulu!');
+
+            try {
+                const res = await fetch(`${API}/api-keys`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
+                    body: JSON.stringify({ accountId: accId })
+                });
+                const data = await res.json();
+                
+                if(res.ok) {
+                    modal.hide();
+                    Swal.fire('Sukses', 'API Key berhasil dibuat', 'success');
+                    loadKeys();
+                } else {
+                    Swal.fire('Gagal', data.message, 'error');
+                }
+            } catch(e) {}
+        }
+
+        async function deleteKey(id) {
+            if(confirm('Hapus API Key? Akses dari aplikasi luar akan terputus.')) {
+                await fetch(`${API}/api-keys/${id}`, { method: 'DELETE', headers: { Authorization: 'Bearer ' + token } });
+                loadKeys();
+            }
+        }
+
+        function copyToClipboard(text) {
+            navigator.clipboard.writeText(text);
+            Swal.fire({title:'Tersalin!', toast:true, position:'top-end', showConfirmButton:false, timer:1500, icon:'success'});
+        }
+
+        loadKeys();
+    </script>
+</body>
+
+</html>

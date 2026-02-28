@@ -1,0 +1,287 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0"> <title>Manajemen Agent - WhatsApp Gateway</title>
+    <link rel="icon" type="image/x-icon" href="/favicon.ico">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    <style>
+        body { background-color: #f8f9fa; }
+        #sidebar-wrapper { min-height: 100vh; margin-left: -15rem; transition: margin .25s ease-out; background: #fff; border-right: 1px solid #dee2e6; }
+        #sidebar-wrapper .sidebar-heading { padding: 1.2rem; font-size: 1.2rem; font-weight: bold; color: #00a884; border-bottom: 1px solid #dee2e6; }
+        #sidebar-wrapper .list-group-item { border: none; padding: 1rem 1.2rem; }
+        #sidebar-wrapper .list-group-item.active { background-color: #f0f2f5; color: #00a884; font-weight: bold; border-left: 4px solid #00a884; }
+        #page-content-wrapper { width: 100%; }
+        body.sb-sidenav-toggled #sidebar-wrapper { margin-left: 0; }
+        @media (min-width: 768px) {
+            #sidebar-wrapper { margin-left: 0; }
+            body.sb-sidenav-toggled #sidebar-wrapper { margin-left: -15rem; }
+        }
+    </style>
+</head>
+<body>
+    <div class="d-flex" id="wrapper">
+        <div id="sidebar-wrapper">
+            <div class="sidebar-heading"><i class="fab fa-whatsapp"></i> WA Gateway</div>
+            <div class="list-group list-group-flush">
+                <div class="text-center p-3"><i class="fas fa-spinner fa-spin"></i> Loading...</div>
+            </div>
+        </div>
+
+        <div id="page-content-wrapper">
+            <nav class="navbar navbar-expand-lg navbar-light bg-white border-bottom px-3">
+                <button class="btn btn-sm btn-outline-secondary" id="menu-toggle"><i class="fas fa-bars"></i></button>
+                
+                <div class="ms-auto d-flex align-items-center gap-3">
+                    <a href="pricing.html" class="text-decoration-none text-dark" title="Top Up Paket">
+                        <div class="bg-light px-3 py-1 rounded-pill border hover-shadow">
+                            <i class="fas fa-coins text-warning me-1"></i> 
+                            <span id="userCredits" class="fw-bold">0</span> Credits
+                        </div>
+                    </a>
+                    
+                    <a href="profile.html" class="fw-bold text-secondary text-decoration-none" title="Lihat Profil">
+                        <i class="fas fa-user-circle me-1"></i> <span id="userNameDisplay">User</span>
+                    </a>
+                </div>
+            </nav>
+
+            <div class="container-fluid px-4 py-4">
+                <h3 class="mb-4">Manajemen Tim (Agent)</h3>
+                
+                <div class="row">
+                    <div class="col-md-4">
+                        <div class="card border-0 shadow-sm rounded-3 mb-4">
+                            <div class="card-header bg-white fw-bold">Tambah Agent Baru</div>
+                            <div class="card-body">
+                                <div class="mb-3">
+                                    <label class="form-label">Username</label>
+                                    <input type="text" id="agentUsername" class="form-control" placeholder="user_cs1">
+                                </div>
+                                <div class="mb-3">
+                                    <label class="form-label">Password</label>
+                                    <input type="password" id="agentPassword" class="form-control" placeholder="*****">
+                                </div>
+                                <button onclick="addAgent()" class="btn btn-primary w-100">Simpan Agent</button>
+                            </div>
+                        </div>
+                        <div class="alert alert-info small">
+                            <i class="fas fa-info-circle"></i> Agent yang dibuat dapat login menggunakan username & password di atas. Mereka akan melihat data WhatsApp yang sama dengan Anda (Owner), tetapi tidak dapat membuat agent lain.
+                        </div>
+                    </div>
+
+                    <div class="col-md-8">
+                        <div class="card border-0 shadow-sm rounded-3">
+                            <div class="card-header bg-white fw-bold">Daftar Agent Aktif</div>
+                            <div class="card-body">
+                                <div class="table-responsive">
+                                    <table class="table table-hover align-middle">
+                                        <thead class="table-light">
+                                            <tr>
+                                                <th>Username</th>
+                                                <th>Role</th>
+                                                <th>Status</th> 
+                                                <th>Dibuat Pada</th>
+                                                <th class="text-end">Aksi</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody id="list"> 
+                                            <tr><td colspan="5" class="text-center">Memuat...</td></tr>
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="js/sidebar.js"></script>
+    
+    <script>
+        document.getElementById("menu-toggle").addEventListener("click", function(e) { 
+            e.preventDefault(); 
+            document.body.classList.toggle("sb-sidenav-toggled"); 
+        });
+
+        document.addEventListener('DOMContentLoaded', () => {
+            const username = localStorage.getItem('username') || 'Admin';
+            const credits = localStorage.getItem('credits') || '0';
+            document.getElementById('userNameDisplay').innerText = username;
+            document.getElementById('userCredits').innerText = credits;
+        });
+
+        function logout() { localStorage.removeItem('token'); location.href = 'login.html'; }
+
+        const API = '';
+        const token = localStorage.getItem('token');
+        if (!token) window.location.href = '/';
+
+        async function loadAgents() {
+            try {
+                const res = await fetch(`${API}/wa/agents`, { 
+                    headers: { Authorization: 'Bearer ' + token } 
+                });
+                const data = await res.json();
+
+                // Pastikan ID ini sama dengan ID di HTML (sekarang sudah sama 'list')
+                const listEl = document.getElementById('list'); 
+                
+                if(data.length === 0) {
+                    listEl.innerHTML = '<tr><td colspan="5" class="text-center py-3">Belum ada agent.</td></tr>';
+                    return;
+                }
+
+                listEl.innerHTML = data.map(u => {
+                    const isSuspended = u.status === 'suspended';
+                    const statusBadge = isSuspended 
+                        ? '<span class="badge bg-danger">SUSPENDED</span>' 
+                        : '<span class="badge bg-success">ACTIVE</span>';
+                    
+                    const toggleBtn = isSuspended
+                        ? `<button class="btn btn-sm btn-success me-1" onclick="toggleStatus(${u.id}, 'active')" title="Aktifkan Kembali">
+                             <i class="fas fa-check"></i>
+                           </button>`
+                        : `<button class="btn btn-sm btn-warning me-1" onclick="toggleStatus(${u.id}, 'suspended')" title="Suspend Akun">
+                             <i class="fas fa-ban"></i>
+                           </button>`;
+
+                    // Format Tanggal (Cek validitas tanggal agar tidak error 1970)
+                    const dateObj = new Date(u.created_at);
+                    const formattedDate = !isNaN(dateObj) ? dateObj.toLocaleDateString('id-ID') : '-';
+
+                    return `
+                        <tr>
+                            <td class="fw-bold">${u.username}</td>
+                            <td><span class="badge bg-info text-dark">${u.role.toUpperCase()}</span></td>
+                            <td>${statusBadge}</td> 
+                            <td>${formattedDate}</td>
+                            <td class="text-end">
+                                ${toggleBtn}
+                                <button onclick="deleteAgent(${u.id})" class="btn btn-sm btn-danger" title="Hapus Permanen">
+                                    <i class="fas fa-trash"></i>
+                                </button>
+                            </td>
+                        </tr>`;
+                }).join('');
+
+            } catch (error) {
+                console.error("Error loading agents:", error);
+                document.getElementById('list').innerHTML = `<tr><td colspan="5" class="text-center text-danger">Gagal memuat data: ${error.message}</td></tr>`;
+            }
+        }
+
+        async function toggleStatus(id, newStatus) {
+            const actionName = newStatus === 'suspended' ? 'Suspend' : 'Aktifkan';
+            
+            const confirm = await Swal.fire({
+                title: `${actionName} Agent?`,
+                text: newStatus === 'suspended' 
+                    ? "Agent tidak akan bisa login sampai diaktifkan kembali." 
+                    : "Agent akan dapat login kembali.",
+                icon: 'warning',
+                showCancelButton: true,
+                confirmButtonColor: newStatus === 'suspended' ? '#f0ad4e' : '#198754',
+                confirmButtonText: `Ya, ${actionName}`
+            });
+
+            if (!confirm.isConfirmed) return;
+
+            try {
+                const res = await fetch(`${API}/wa/agents/${id}/status`, {
+                    method: 'POST',
+                    headers: { 
+                        'Content-Type': 'application/json',
+                        'Authorization': 'Bearer ' + token 
+                    },
+                    body: JSON.stringify({ status: newStatus })
+                });
+
+                const result = await res.json();
+                
+                if (res.ok) {
+                    Swal.fire('Berhasil', result.message, 'success');
+                    loadAgents(); 
+                } else {
+                    Swal.fire('Gagal', result.message, 'error');
+                }
+            } catch (e) {
+                Swal.fire('Error', 'Gagal menghubungi server', 'error');
+            }
+        }
+
+        async function addAgent() {
+            const username = document.getElementById('agentUsername').value;
+            const password = document.getElementById('agentPassword').value;
+
+            if(!username || !password) return Swal.fire('Error', 'Lengkapi username dan password', 'warning');
+
+            // Loading state
+            const btn = document.querySelector('button[onclick="addAgent()"]');
+            const originalText = btn.innerHTML;
+            btn.innerHTML = 'Menyimpan...';
+            btn.disabled = true;
+
+            try {
+                const res = await fetch(`${API}/wa/agents`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
+                    body: JSON.stringify({ username, password })
+                });
+
+                const result = await res.json();
+                
+                if(res.ok) {
+                    Swal.fire('Sukses', 'Agent berhasil dibuat!', 'success');
+                    document.getElementById('agentUsername').value = '';
+                    document.getElementById('agentPassword').value = '';
+                    loadAgents();
+                } else {
+                    Swal.fire('Gagal', result.message || 'Gagal membuat agent', 'error');
+                }
+            } catch (e) {
+                Swal.fire('Error', 'Koneksi gagal', 'error');
+            } finally {
+                btn.innerHTML = originalText;
+                btn.disabled = false;
+            }
+        }
+
+        async function deleteAgent(id) {
+            const confirm = await Swal.fire({
+                title: 'Hapus Permanen?',
+                text: "Data agent akan hilang selamanya!",
+                icon: 'warning',
+                showCancelButton: true,
+                confirmButtonColor: '#d33',
+                confirmButtonText: 'Ya, Hapus'
+            });
+
+            if(!confirm.isConfirmed) return;
+
+            try {
+                const res = await fetch(`${API}/wa/agents/${id}`, {
+                    method: 'DELETE',
+                    headers: { Authorization: 'Bearer ' + token }
+                });
+                
+                if (res.ok) {
+                    Swal.fire('Terhapus', 'Agent berhasil dihapus.', 'success');
+                    loadAgents();
+                } else {
+                    Swal.fire('Gagal', 'Gagal menghapus agent', 'error');
+                }
+            } catch (e) {
+                Swal.fire('Error', 'Koneksi gagal', 'error');
+            }
+        }
+
+        loadAgents();
+    </script>
+</body>
+</html>

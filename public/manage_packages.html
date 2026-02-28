@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <title>Manajemen Paket - Admin</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    <style>
+        body { background-color: #f0f2f5; font-family: 'Segoe UI', sans-serif;}
+        .theme-blue { border-top: 4px solid #0d6efd; }
+        .theme-pink { border-top: 4px solid #dc3545; }
+        .theme-green { border-top: 4px solid #198754; }
+        .feature-box { background: #f8f9fa; border: 1px solid #e9ecef; border-radius: 8px; padding: 12px; margin-bottom: 10px; transition: 0.2s; }
+        .feature-box:hover { box-shadow: 0 4px 8px rgba(0,0,0,0.05); border-color: #dee2e6; }
+        .system-select { font-size: 0.8rem; background-color: #e9ecef; }
+    </style>
+</head>
+<body>
+    <div class="container-fluid py-5 px-4">
+        <div class="d-flex justify-content-between align-items-center mb-4">
+            <h3><i class="fas fa-box-open text-primary me-2"></i> Manajemen Paket Layanan</h3>
+            <div>
+                <button class="btn btn-primary me-2" onclick="showAddModal()"><i class="fas fa-plus"></i> Buat Paket</button>
+                <a href="dashboard.html" class="btn btn-secondary">Kembali</a>
+            </div>
+        </div>
+
+        <div class="row" id="adminContainer">
+            <div class="text-center py-5"><div class="spinner-border text-primary"></div></div>
+        </div>
+    </div>
+
+    <div class="modal fade" id="addPackageModal" tabindex="-1">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header bg-primary text-white">
+                    <h5 class="modal-title">Tambah Paket Baru</h5>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <form id="addPackageForm" onsubmit="addPackage(event)">
+                        <div class="mb-3">
+                            <label class="form-label">Nama Paket</label>
+                            <input type="text" id="new_name" class="form-control" required placeholder="Contoh: BASIC">
+                        </div>
+                        <div class="row g-2 mb-3">
+                            <div class="col-6">
+                                <label class="form-label">Harga Bulanan (Rp)</label>
+                                <input type="number" id="new_price_monthly" class="form-control" required>
+                            </div>
+                            <div class="col-6">
+                                <label class="form-label">Harga Tahunan (Rp)</label>
+                                <input type="number" id="new_price_annual" class="form-control" value="0">
+                            </div>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label">Warna Tema</label>
+                            <select id="new_color_theme" class="form-select">
+                                <option value="blue">Blue (Biru)</option>
+                                <option value="pink">Pink (Merah Muda)</option>
+                                <option value="green">Green (Hijau)</option>
+                            </select>
+                        </div>
+                        <button type="submit" class="btn btn-primary w-100 py-2">Buat Paket</button>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        const API_BASE = '/superadmin'; 
+        const token = localStorage.getItem('token');
+        const addModal = new bootstrap.Modal(document.getElementById('addPackageModal'));
+        if(!token) window.location.href = 'login.html';
+
+        // Opsi System Name
+        const systemOptions = `
+            <option value="">-- Hanya Teks Tampilan --</option>
+            <option value="limit_devices">Limit Device WA</option>
+            <option value="limit_contacts">Limit Kontak DB</option>
+            <option value="limit_team">Limit Agent/Team</option>
+            <option value="limit_blast_daily">Limit Blast /Hari</option>
+            <option value="is_autoreply_enabled">Fitur Auto Reply (1=Ya)</option>
+            <option value="is_blast_unlimited">Blast Unlimited (1=Ya)</option>
+        `;
+
+        async function loadAdminPackages() {
+            try {
+                const res = await fetch(`${API_BASE}/packages`);
+                const packages = await res.json();
+                const container = document.getElementById('adminContainer');
+
+                if (packages.length === 0) {
+                    container.innerHTML = '<div class="col-12 text-center text-muted mt-5">Belum ada paket tersedia.</div>';
+                    return;
+                }
+
+                container.innerHTML = packages.map(pkg => {
+                    const themeClass = `theme-${pkg.color_theme}`;
+                    
+                    // Render UI Fitur & Limit
+                    const featuresHtml = pkg.features.map(f => `
+                        <div class="feature-box">
+                            <div class="d-flex justify-content-between align-items-center mb-2">
+                                <div class="form-check form-switch mb-0">
+                                    <input class="form-check-input" type="checkbox" ${f.active ? 'checked' : ''} onchange="toggleFeature(${f.id}, this.checked)" title="Aktif/Nonaktif di Pricing">
+                                </div>
+                                <button class="btn btn-sm text-danger p-0" onclick="deleteFeature(${f.id})" title="Hapus Fitur"><i class="fas fa-trash"></i></button>
+                            </div>
+                            
+                            <input type="text" id="ftxt_${f.id}" class="form-control form-control-sm mb-2 fw-bold" value="${f.text}" placeholder="Teks Tampilan (Cth: 10 Device WA)">
+                            
+                            <div class="input-group input-group-sm">
+                                <select id="fsys_${f.id}" class="form-select system-select">
+                                    ${systemOptions.replace(`value="${f.system_name}"`, `value="${f.system_name}" selected`)}
+                                </select>
+                                <input type="number" id="fval_${f.id}" class="form-control text-center" value="${f.value}" placeholder="Value (Cth: 10)" style="max-width: 80px;">
+                                <button class="btn btn-primary" onclick="updateFeatureFull(${f.id})" title="Simpan Perubahan"><i class="fas fa-save"></i></button>
+                            </div>
+                        </div>
+                    `).join('');
+
+                    return `
+                        <div class="col-lg-4 col-md-6 mb-4">
+                            <div class="card shadow-sm ${themeClass} h-100">
+                                <div class="card-header bg-white d-flex justify-content-between align-items-center">
+                                    <h5 class="mb-0 fw-bold">${pkg.name}</h5>
+                                    <button class="btn btn-sm btn-outline-danger" onclick="deletePackage(${pkg.id})"><i class="fas fa-trash-alt"></i></button>
+                                </div>
+                                <div class="card-body">
+                                    <form onsubmit="updatePackage(event, ${pkg.id})" class="mb-4">
+                                        <div class="row g-2 mb-2">
+                                            <div class="col-6"><label class="small text-muted">Bulanan</label><input type="number" name="price_monthly" class="form-control form-control-sm" value="${pkg.price_monthly}"></div>
+                                            <div class="col-6"><label class="small text-muted">Tahunan</label><input type="number" name="price_annual" class="form-control form-control-sm" value="${pkg.price_annual}"></div>
+                                        </div>
+                                        <button type="submit" class="btn btn-outline-primary btn-sm w-100">Update Info Paket</button>
+                                    </form>
+
+                                    <div class="d-flex justify-content-between align-items-center mb-3">
+                                        <h6 class="mb-0 fw-bold">Aturan & Fitur</h6>
+                                    </div>
+                                    
+                                    <div id="features-list-${pkg.id}" class="mb-3" style="max-height: 400px; overflow-y: auto; padding-right: 5px;">
+                                        ${featuresHtml}
+                                    </div>
+
+                                    <div class="bg-light p-2 rounded border border-success">
+                                        <div class="small fw-bold text-success mb-1"><i class="fas fa-plus-circle"></i> Tambah Aturan Baru</div>
+                                        <input type="text" id="new_ftext_${pkg.id}" class="form-control form-control-sm mb-1" placeholder="Cth: 50.000 Kontak">
+                                        <div class="input-group input-group-sm">
+                                            <select id="new_fsys_${pkg.id}" class="form-select system-select">${systemOptions}</select>
+                                            <input type="number" id="new_fval_${pkg.id}" class="form-control text-center" placeholder="Value" style="max-width: 120px;">
+                                            <button class="btn btn-success" onclick="addFeature(${pkg.id})"><i class="fas fa-check"></i></button>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    `;
+                }).join('');
+            } catch (error) { console.error(error); }
+        }
+
+        // --- MANAJEMEN PAKET UTAMA ---
+        function showAddModal() { addModal.show(); }
+
+        async function addPackage(e) {
+            e.preventDefault();
+            const payload = {
+                name: document.getElementById('new_name').value,
+                price_monthly: document.getElementById('new_price_monthly').value,
+                price_annual: document.getElementById('new_price_annual').value,
+                color_theme: document.getElementById('new_color_theme').value
+            };
+            await fetch(`${API_BASE}/packages`, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token }, body: JSON.stringify(payload) });
+            addModal.hide();
+            loadAdminPackages();
+        }
+
+        async function updatePackage(e, id) {
+            e.preventDefault();
+            const data = Object.fromEntries(new FormData(e.target).entries());
+            await fetch(`${API_BASE}/packages/${id}`, { method: 'PUT', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token }, body: JSON.stringify(data) });
+            Swal.fire({ icon: 'success', title: 'Tersimpan', toast: true, position: 'top-end', showConfirmButton: false, timer: 1500 });
+        }
+
+        async function deletePackage(id) {
+            if(confirm('Hapus paket permanen?')) {
+                await fetch(`${API_BASE}/packages/${id}`, { method: 'DELETE', headers: { Authorization: 'Bearer ' + token } });
+                loadAdminPackages();
+            }
+        }
+
+        // --- MANAJEMEN FITUR & LIMIT ---
+        async function addFeature(pkgId) {
+            const text = document.getElementById(`new_ftext_${pkgId}`).value;
+            const sys = document.getElementById(`new_fsys_${pkgId}`).value;
+            const val = document.getElementById(`new_fval_${pkgId}`).value;
+            
+            if(!text) { alert('Teks Tampilan Wajib Diisi!'); return; }
+
+            await fetch(`${API_BASE}/packages/${pkgId}/features`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
+                body: JSON.stringify({ feature_text: text, system_name: sys, value: val })
+            });
+            loadAdminPackages();
+        }
+
+        async function updateFeatureFull(fId) {
+            const text = document.getElementById(`ftxt_${fId}`).value;
+            const sys = document.getElementById(`fsys_${fId}`).value;
+            const val = document.getElementById(`fval_${fId}`).value;
+
+            await fetch(`${API_BASE}/features/${fId}`, {
+                method: 'PUT',
+                headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
+                body: JSON.stringify({ feature_text: text, system_name: sys, value: val })
+            });
+            Swal.fire({ icon: 'success', title: 'Aturan Diperbarui', toast: true, position: 'top-end', showConfirmButton: false, timer: 1500 });
+        }
+
+        async function toggleFeature(fId, isActive) {
+            await fetch(`${API_BASE}/features/${fId}`, {
+                method: 'PUT',
+                headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
+                body: JSON.stringify({ is_active: isActive ? 1 : 0 })
+            });
+        }
+
+        async function deleteFeature(fId) {
+            if(!confirm('Hapus aturan ini?')) return;
+            await fetch(`${API_BASE}/features/${fId}`, { method: 'DELETE', headers: { Authorization: 'Bearer ' + token } });
+            loadAdminPackages();
+        }
+
+        loadAdminPackages();
+    </script>
+</body>
+</html>

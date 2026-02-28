@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Profil Saya - WA Gateway</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    <style>
+        body { background-color: #f0f2f5; }
+        .profile-card { border: none; border-radius: 15px; box-shadow: 0 4px 12px rgba(0,0,0,0.1); margin-bottom: 2rem; }
+        .avatar-circle { width: 100px; height: 100px; background: #00a884; color: white; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 2.5rem; margin: 0 auto 15px; }
+        .info-label { font-size: 0.85rem; color: #6c757d; font-weight: bold; text-transform: uppercase; }
+        .nav-tabs .nav-link { color: #6c757d; font-weight: bold; border: none; }
+        .nav-tabs .nav-link.active { color: #00a884; border-bottom: 3px solid #00a884; background: none; }
+    </style>
+</head>
+<body>
+
+    <nav class="navbar navbar-expand-lg navbar-dark bg-dark mb-4">
+        <div class="container">
+            <a class="navbar-brand" href="dashboard.html"><i class="fas fa-arrow-left me-2"></i> Dashboard</a>
+        </div>
+    </nav>
+
+    <div class="container">
+        <div class="row justify-content-center">
+            <div class="col-md-8 col-lg-6">
+                <div class="card profile-card">
+                    <div class="card-body p-4 p-md-5">
+                        <div class="text-center">
+                            <div class="avatar-circle" id="avatarLetter">U</div>
+                            <h4 id="displayUsername" class="fw-bold text-dark">Memuat...</h4>
+                            <span class="badge bg-primary rounded-pill mb-4" id="displayRole">ROLE</span>
+                        </div>
+
+                        <div class="row g-2 mb-4">
+                            <div class="col-6 text-center">
+                                <div class="p-2 border rounded bg-light">
+                                    <div class="info-label">Saldo</div>
+                                    <div class="h5 m-0 text-success fw-bold"><i class="fas fa-coins me-1"></i> <span id="displayCredits">0</span></div>
+                                </div>
+                            </div>
+                            <div class="col-6 text-center">
+                                <div class="p-2 border rounded bg-light">
+                                    <div class="info-label">Paket</div>
+                                    <div class="h6 m-0 text-primary fw-bold" id="displayPackage">-</div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <ul class="nav nav-tabs justify-content-center mb-4" id="profileTab" role="tablist">
+                            <li class="nav-item">
+                                <button class="nav-link active" id="edit-tab" data-bs-toggle="tab" data-bs-target="#edit-profile" type="button">Data Diri</button>
+                            </li>
+                            <li class="nav-item">
+                                <button class="nav-link" id="pass-tab" data-bs-toggle="tab" data-bs-target="#change-password" type="button">Keamanan</button>
+                            </li>
+                        </ul>
+
+                        <div class="tab-content">
+                            <div class="tab-pane fade show active" id="edit-profile">
+                                <form id="profileForm">
+                                    <div class="mb-3">
+                                        <label class="form-label info-label">Username</label>
+                                        <input type="text" id="inputUsername" class="form-control bg-light" readonly>
+                                    </div>
+                                    <div class="row">
+                                        <div class="col-md-6 mb-3">
+                                            <label class="form-label info-label">Nama Depan</label>
+                                            <input type="text" id="inputFirstName" class="form-control">
+                                        </div>
+                                        <div class="col-md-6 mb-3">
+                                            <label class="form-label info-label">Nama Belakang</label>
+                                            <input type="text" id="inputLastName" class="form-control">
+                                        </div>
+                                    </div>
+                                    <div class="mb-3">
+                                        <label class="form-label info-label">Email</label>
+                                        <input type="email" id="inputEmail" class="form-control" required>
+                                    </div>
+                                    <div class="mb-3">
+                                        <label class="form-label info-label">Nomor WhatsApp</label>
+                                        <input type="text" id="inputPhone" class="form-control" placeholder="62812xxx">
+                                    </div>
+                                    <div class="mb-3">
+                                        <label class="form-label info-label">Alamat Lengkap</label>
+                                        <textarea id="inputAddress" class="form-control" rows="2"></textarea>
+                                    </div>
+                                    <div class="row">
+                                        <div class="col-7 mb-3">
+                                            <label class="form-label info-label">Kota</label>
+                                            <input type="text" id="inputCity" class="form-control">
+                                        </div>
+                                        <div class="col-5 mb-3">
+                                            <label class="form-label info-label">Kode Pos</label>
+                                            <input type="text" id="inputPostalCode" class="form-control">
+                                        </div>
+                                    </div>
+                                    <button type="submit" class="btn btn-success w-100 py-2 mt-2 fw-bold">
+                                        <i class="fas fa-save me-2"></i> Update Profil
+                                    </button>
+                                </form>
+                            </div>
+
+                            <div class="tab-pane fade" id="change-password">
+                                <form id="passwordForm">
+                                    <div class="mb-3">
+                                        <label class="form-label info-label">Password Saat Ini</label>
+                                        <input type="password" id="currentPassword" class="form-control" required>
+                                    </div>
+                                    <div class="mb-3">
+                                        <label class="form-label info-label">Password Baru</label>
+                                        <input type="password" id="newPassword" class="form-control" required>
+                                    </div>
+                                    <div class="mb-3">
+                                        <label class="form-label info-label">Konfirmasi Password Baru</label>
+                                        <input type="password" id="confirmPassword" class="form-control" required>
+                                    </div>
+                                    <button type="submit" class="btn btn-danger w-100 py-2 mt-2 fw-bold">
+                                        <i class="fas fa-key me-2"></i> Ganti Password
+                                    </button>
+                                </form>
+                            </div>
+                        </div>
+
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        const API = ''; 
+        const token = localStorage.getItem('token');
+
+        if (!token) window.location.href = 'login.html';
+
+        async function loadProfile() {
+            try {
+                const res = await fetch(`${API}/user/profile`, {
+                    headers: { 'Authorization': `Bearer ${token}` }
+                });
+                const data = await res.json();
+
+                if (res.ok) {
+                    document.getElementById('displayUsername').innerText = data.username;
+                    document.getElementById('displayRole').innerText = data.role.toUpperCase();
+                    document.getElementById('displayCredits').innerText = data.credits;
+                    document.getElementById('displayPackage').innerText = data.package_name || 'Free Plan';
+                    document.getElementById('avatarLetter').innerText = data.username.charAt(0).toUpperCase();
+
+                    // Fill Form
+                    document.getElementById('inputUsername').value = data.username;
+                    document.getElementById('inputFirstName').value = data.firstName || '';
+                    document.getElementById('inputLastName').value = data.lastName || '';
+                    document.getElementById('inputEmail').value = data.email || '';
+                    document.getElementById('inputPhone').value = data.phone || '';
+                    document.getElementById('inputAddress').value = data.address || '';
+                    document.getElementById('inputCity').value = data.city || '';
+                    document.getElementById('inputPostalCode').value = data.postalCode || '';
+                }
+            } catch (err) { console.error(err); }
+        }
+
+        // Update Profil Event
+        document.getElementById('profileForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const payload = {
+                username: document.getElementById('inputUsername').value,
+                firstName: document.getElementById('inputFirstName').value,
+                lastName: document.getElementById('inputLastName').value,
+                email: document.getElementById('inputEmail').value,
+                phone: document.getElementById('inputPhone').value,
+                address: document.getElementById('inputAddress').value,
+                city: document.getElementById('inputCity').value,
+                postalCode: document.getElementById('inputPostalCode').value
+            };
+
+            try {
+                const res = await fetch(`${API}/user/update`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
+                    body: JSON.stringify(payload)
+                });
+                if (res.ok) {
+                    Swal.fire('Berhasil!', 'Profil diperbarui.', 'success');
+                    loadProfile();
+                } else {
+                    const err = await res.json();
+                    Swal.fire('Gagal', err.message, 'error');
+                }
+            } catch (err) { Swal.fire('Error', 'Kesalahan koneksi', 'error'); }
+        });
+
+        // Change Password Event
+        document.getElementById('passwordForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const newPass = document.getElementById('newPassword').value;
+            const confPass = document.getElementById('confirmPassword').value;
+
+            if (newPass !== confPass) {
+                return Swal.fire('Oops!', 'Konfirmasi password tidak cocok.', 'error');
+            }
+
+            const payload = {
+                currentPassword: document.getElementById('currentPassword').value,
+                newPassword: newPass
+            };
+
+            try {
+                const res = await fetch(`${API}/user/change-password`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
+                    body: JSON.stringify(payload)
+                });
+                if (res.ok) {
+                    Swal.fire('Berhasil!', 'Password berhasil diubah.', 'success');
+                    e.target.reset();
+                } else {
+                    const err = await res.json();
+                    Swal.fire('Gagal', err.message, 'error');
+                }
+            } catch (err) { Swal.fire('Error', 'Kesalahan koneksi', 'error'); }
+        });
+
+        loadProfile();
+    </script>
+</body>
+</html>

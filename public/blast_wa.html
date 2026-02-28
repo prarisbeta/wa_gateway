@@ -1,0 +1,498 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Blast - WhatsApp Gateway</title>
+    <link rel="icon" type="image/x-icon" href="/favicon.ico">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/flatpickr"></script>
+    <script src="https://npmcdn.com/flatpickr/dist/l10n/id.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    <script src="https://cdn.socket.io/4.7.2/socket.io.min.js"></script>
+    <script src="https://html2canvas.hertzen.com/dist/html2canvas.min.js"></script>
+
+    <style>
+        body { background-color: #f8f9fa; }
+        #sidebar-wrapper { min-height: 100vh; margin-left: -15rem; transition: margin .25s ease-out; background: #fff; border-right: 1px solid #dee2e6; }
+        #sidebar-wrapper .sidebar-heading { padding: 1.2rem; font-size: 1.2rem; font-weight: bold; color: #00a884; border-bottom: 1px solid #dee2e6; }
+        #sidebar-wrapper .list-group-item { border: none; padding: 1rem 1.2rem; }
+        #sidebar-wrapper .list-group-item.active { background-color: #f0f2f5; color: #00a884; font-weight: bold; border-left: 4px solid #00a884; }
+        #page-content-wrapper { width: 100%; }
+        body.sb-sidenav-toggled #sidebar-wrapper { margin-left: 0; }
+        @media (min-width: 768px) {
+            #sidebar-wrapper { margin-left: 0; }
+            body.sb-sidenav-toggled #sidebar-wrapper { margin-left: -15rem; }
+        }
+
+        /* Style untuk Contact List Selection */
+        .contact-list-container {
+            max-height: 300px;
+            overflow-y: auto;
+            border: 1px solid #dee2e6;
+            border-radius: 5px;
+            background: #fff;
+        }
+        .contact-item {
+            padding: 8px 12px;
+            border-bottom: 1px solid #f1f1f1;
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+        .contact-item:hover { background-color: #f0f2f5; }
+        .contact-item.selected { background-color: #e8f5e9; } /* Hijau muda jika dipilih */
+        .contact-item:last-child { border-bottom: none; }
+    </style>
+</head>
+<body>
+    <div class="d-flex" id="wrapper">
+        <div id="sidebar-wrapper">
+            <div class="sidebar-heading"><i class="fab fa-whatsapp"></i> WA Gateway</div>
+            <div class="list-group list-group-flush">
+                <div class="text-center p-3"><i class="fas fa-spinner fa-spin"></i> Loading...</div>
+            </div>
+        </div>
+
+        <div id="page-content-wrapper">
+            <nav class="navbar navbar-expand-lg navbar-light bg-white border-bottom px-3">
+                <button class="btn btn-sm btn-outline-secondary" id="menu-toggle"><i class="fas fa-bars"></i></button>
+                <div class="ms-auto d-flex align-items-center gap-3">
+                    <a href="pricing.html" class="text-decoration-none text-dark" title="Top Up Paket">
+                        <div class="bg-light px-3 py-1 rounded-pill border hover-shadow">
+                            <i class="fas fa-coins text-warning me-1"></i> 
+                            <span id="userCredits" class="fw-bold">0</span> Credits
+                        </div>
+                    </a>
+                    <a href="profile.html" class="fw-bold text-secondary text-decoration-none" title="Lihat Profil">
+                        <i class="fas fa-user-circle me-1"></i> <span id="userNameDisplay">User</span>
+                    </a>
+                </div>
+            </nav>
+
+            <div class="container-fluid px-4 py-4">
+                <h3 class="mb-4">Kirim Pesan Massal (Blast)</h3>
+
+                <div class="row">
+                    <div class="col-lg-7 mb-4">
+                        <div class="card border-0 shadow-sm rounded-3">
+                            <div class="card-header bg-white fw-bold py-3 border-bottom">Konfigurasi Pesan</div>
+                            <div class="card-body">
+                                <div class="mb-3">
+                                    <label class="form-label">Akun Pengirim</label>
+                                    <select id="blastAccount" class="form-select" onchange="loadContactsForSelection()"></select>
+                                </div>
+
+                                <div class="mb-3">
+                                    <label class="form-label d-block">Sumber Nomor Tujuan</label>
+                                    <div class="btn-group w-100" role="group">
+                                        <input type="radio" class="btn-check" name="inputSource" id="srcManual" autocomplete="off" checked onchange="toggleSource('manual')">
+                                        <label class="btn btn-outline-primary" for="srcManual"><i class="fas fa-keyboard"></i> Manual</label>
+
+                                        <input type="radio" class="btn-check" name="inputSource" id="srcLabel" autocomplete="off" onchange="toggleSource('label')">
+                                        <label class="btn btn-outline-primary" for="srcLabel"><i class="fas fa-tags"></i> Label / List</label>
+
+                                        <input type="radio" class="btn-check" name="inputSource" id="srcContact" autocomplete="off" onchange="toggleSource('contact')">
+                                        <label class="btn btn-outline-primary" for="srcContact"><i class="fas fa-address-book"></i> Kontak</label>
+                                        
+                                        <input type="radio" class="btn-check" name="inputSource" id="srcCsv" autocomplete="off" onchange="toggleSource('csv')">
+                                        <label class="btn btn-outline-primary" for="srcCsv"><i class="fas fa-file-csv"></i> Upload CSV</label>
+                                    </div>
+                                </div>
+
+                                <div id="panelManual" class="source-panel mb-3">
+                                    <label class="form-label text-muted small">Masukkan nomor (satu per baris):</label>
+                                    <textarea id="blastNumbers" class="form-control" rows="5" placeholder="0812xxx&#10;0856xxx"></textarea>
+                                </div>
+
+                                <div id="panelLabel" class="source-panel mb-3 d-none">
+                                    <label class="form-label text-muted small">Pilih List Kontak:</label>
+                                    <select id="labelSelect" class="form-select">
+                                        <option value="">-- Pilih Label --</option>
+                                    </select>
+                                    <div class="form-text">Pesan akan dikirim ke seluruh anggota label ini.</div>
+                                </div>
+
+                                <div id="panelContact" class="source-panel mb-3 d-none">
+                                    <label class="form-label text-muted small">Pilih Kontak:</label>
+                                    <div class="input-group mb-2">
+                                        <span class="input-group-text"><i class="fas fa-search"></i></span>
+                                        <input type="text" class="form-control form-control-sm" placeholder="Cari nama atau nomor..." onkeyup="filterContacts(this.value)">
+                                    </div>
+                                    
+                                    <div class="contact-list-container" id="contactListContainer">
+                                        <div class="text-center p-3 text-muted">Pilih akun pengirim terlebih dahulu</div>
+                                    </div>
+                                    
+                                    <div class="d-flex justify-content-between align-items-center mt-2 border-top pt-2">
+                                        <div>
+                                            <span class="badge bg-primary" id="selectedBadge">0</span> Kontak Dipilih
+                                            <button class="btn btn-link btn-sm text-danger text-decoration-none p-0 ms-2" onclick="clearSelection()" style="font-size: 12px;">(Reset)</button>
+                                        </div>
+                                        <div>
+                                            <a href="#" class="small text-decoration-none me-3" onclick="selectAllFiltered()">Pilih Tampil</a>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div id="panelCsv" class="source-panel mb-3 d-none">
+                                    <label class="form-label text-muted small">Upload File CSV:</label>
+                                    <input type="file" accept=".csv" class="form-control" onchange="loadCSV(this)">
+                                    <div class="form-text">Format: nomor, pesan_opsional (baris pertama header diabaikan jika mau).</div>
+                                </div>
+
+                                <hr>
+
+                                <div class="mb-3">
+                                    <label class="form-label">Isi Pesan</label>
+                                    <textarea id="blastMessage" class="form-control" rows="4" placeholder="Ketik pesan Anda disini..."></textarea>
+                                </div>
+                                
+                                <div class="row g-3">
+                                    <div class="col-md-6">
+                                        <label class="form-label">Jadwal Kirim (Opsional)</label>
+                                        <div class="input-group">
+                                            <span class="input-group-text"><i class="fas fa-calendar-alt"></i></span>
+                                            <input type="text" id="scheduleTime" class="form-control bg-white" placeholder="Pilih Waktu..." readonly>
+                                            <button class="btn btn-outline-secondary" type="button" onclick="clearSchedule()">
+                                                <i class="fas fa-times"></i>
+                                            </button>
+                                        </div>
+                                    </div>
+                                    <div class="col-md-6">
+                                        <label class="form-label">Delay (ms)</label>
+                                        <select id="blastDelay" class="form-select">
+                                            <option value="5000">5 Detik (Cepat)</option>
+                                            <option value="7000" selected>7 Detik (Sedang)</option>
+                                            <option value="10000">10 Detik (Aman)</option>
+                                        </select>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="card-footer bg-white text-end py-3">
+                                <button onclick="startBlast()" class="btn btn-success px-4"><i class="fas fa-paper-plane"></i> Mulai Blast</button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="col-lg-5">
+                        <div class="card border-0 shadow-sm rounded-3 mb-4">
+                            <div class="card-header bg-white fw-bold py-3">Status Pengiriman</div>
+                            <div class="card-body text-center">
+                                <h5 id="blastStatus" class="text-muted">Menunggu perintah...</h5>
+                                <div class="progress my-3" style="height: 25px;">
+                                    <div id="progressBar" class="progress-bar progress-bar-striped progress-bar-animated bg-success" role="progressbar" style="width: 0%"></div>
+                                </div>
+                                <p id="progressText" class="fw-bold">0%</p>
+                                <div class="d-flex justify-content-center gap-2 mt-4">
+                                    <button onclick="pauseBlast()" class="btn btn-warning text-white"><i class="fas fa-pause"></i> Pause</button>
+                                    <button onclick="resumeBlast()" class="btn btn-primary"><i class="fas fa-play"></i> Resume</button>
+                                    <button onclick="stopBlast()" class="btn btn-danger"><i class="fas fa-stop"></i> Stop</button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="js/sidebar.js"></script>
+    <script>
+        document.getElementById("menu-toggle").addEventListener("click", function(e) { e.preventDefault(); document.body.classList.toggle("sb-sidenav-toggled"); });
+        
+        const API = '';
+        const token = localStorage.getItem('token');
+        if (!token) location.href = '/';
+
+        const socket = io(API);
+        
+        // --- GLOBAL VARIABLES ---
+        let allContacts = [];           // Menyimpan semua data kontak dari API
+        let displayedContacts = [];     // Menyimpan kontak yang sedang ditampilkan (hasil filter)
+        let selectedNumbers = new Set();// SET untuk menyimpan nomor unik yang dipilih (PERSISTENT)
+        let currentSource = 'manual';
+        let fpInstance;
+
+        // --- INIT & LOAD DATA ---
+        document.addEventListener('DOMContentLoaded', () => {
+            document.getElementById('userNameDisplay').innerText = localStorage.getItem('username') || 'Admin';
+            document.getElementById('userCredits').innerText = localStorage.getItem('credits') || '0';
+            fpInstance = flatpickr("#scheduleTime", {
+                enableTime: true,
+                dateFormat: "Y-m-d H:i",
+                minDate: "today",
+                time_24hr: true,
+                locale: "id",
+                allowInput: false
+            });
+            loadAccounts();
+            loadLabels();
+        });
+
+        function clearSchedule() {
+            fpInstance.clear();
+        }
+
+        async function loadAccounts() {
+            try {
+                const res = await fetch(`${API}/wa/accounts`, { headers: { Authorization: 'Bearer ' + token } });
+                const data = await res.json();
+                const select = document.getElementById('blastAccount');
+                select.innerHTML = data.filter(a => a.status === 'ready').map(a => `<option value="${a.id}">${a.name}</option>`).join('');
+                if (!select.innerHTML) select.innerHTML = `<option disabled>Tidak ada akun READY</option>`;
+                
+                // Load contacts for the first account initially
+                if(data.length > 0) loadContactsForSelection();
+            } catch(e) { console.error(e); }
+        }
+
+        async function loadLabels() {
+            try {
+                const res = await fetch(`${API}/wa/labels`, { headers: { Authorization: 'Bearer ' + token } });
+                const data = await res.json();
+                const select = document.getElementById('labelSelect');
+                if (data.length > 0) {
+                    select.innerHTML = '<option value="">-- Pilih Label --</option>' + data.map(l => `<option value="${l.id}">${l.name}</option>`).join('');
+                } else {
+                    select.innerHTML = '<option value="">Belum ada list kontak</option>';
+                }
+            } catch(e) { console.error(e); }
+        }
+
+        async function loadContactsForSelection() {
+            const accountId = document.getElementById('blastAccount').value;
+            const container = document.getElementById('contactListContainer');
+            if(!accountId) return;
+
+            container.innerHTML = '<div class="text-center p-3"><div class="spinner-border spinner-border-sm"></div> Loading...</div>';
+
+            try {
+                const res = await fetch(`${API}/wa/contacts/${accountId}`, { headers: { Authorization: 'Bearer ' + token } });
+                const data = await res.json();
+                
+                // Simpan data mentah
+                allContacts = data.filter(c => c.type !== 'group'); 
+                
+                // Render semua kontak awal
+                renderContactList(allContacts);
+            } catch(e) { 
+                container.innerHTML = '<div class="text-center text-danger p-3">Gagal memuat kontak</div>';
+            }
+        }
+
+        // --- FUNGSI RENDER KONTAK (DIPERBAIKI) ---
+        function renderContactList(contacts) {
+            displayedContacts = contacts; // Simpan apa yang sedang ditampilkan untuk fitur 'Select All Filtered'
+            const container = document.getElementById('contactListContainer');
+            
+            if(contacts.length === 0) {
+                container.innerHTML = '<div class="text-center p-3 text-muted">Tidak ada kontak ditemukan</div>';
+                return;
+            }
+
+            // Generate HTML dengan mengecek status checked dari SET
+            container.innerHTML = contacts.map(c => {
+                const isChecked = selectedNumbers.has(c.number) ? 'checked' : '';
+                const activeClass = selectedNumbers.has(c.number) ? 'selected' : '';
+                
+                return `
+                <div class="contact-item ${activeClass}" onclick="toggleRow('${c.number}')">
+                    <div class="form-check pointer-event-none">
+                        <input class="form-check-input contact-chk" type="checkbox" value="${c.number}" 
+                            id="chk_${c.number}" ${isChecked} 
+                            onchange="toggleSelection('${c.number}', this.checked); event.stopPropagation();">
+                        <label class="form-check-label w-100" for="chk_${c.number}" style="cursor:pointer">
+                            <strong>${c.name || c.pushname || 'Tanpa Nama'}</strong>
+                            <div class="small text-muted">${c.number}</div>
+                        </label>
+                    </div>
+                </div>
+            `}).join('');
+            
+            updateUIIndicator();
+        }
+
+        // --- LOGIKA SELEKSI (PENTING) ---
+        
+        // 1. Toggle per Item (saat checkbox diklik)
+        function toggleSelection(number, isChecked) {
+            if (isChecked) {
+                selectedNumbers.add(number);
+            } else {
+                selectedNumbers.delete(number);
+            }
+            updateUIIndicator();
+            
+            // Update visual row background (optional UX enhancement)
+            const checkbox = document.getElementById(`chk_${number}`);
+            if(checkbox) {
+                const row = checkbox.closest('.contact-item');
+                if(isChecked) row.classList.add('selected'); 
+                else row.classList.remove('selected');
+            }
+        }
+
+        // 2. Klik Baris untuk Centang
+        function toggleRow(number) {
+            const checkbox = document.getElementById(`chk_${number}`);
+            checkbox.checked = !checkbox.checked;
+            toggleSelection(number, checkbox.checked);
+        }
+
+        // 3. Select All (Hanya yang sedang TAMPIL / Terfilter)
+        function selectAllFiltered() {
+            displayedContacts.forEach(c => selectedNumbers.add(c.number));
+            renderContactList(displayedContacts); // Re-render untuk update UI
+        }
+
+        // 4. Clear All Selection
+        function clearSelection() {
+            selectedNumbers.clear();
+            renderContactList(displayedContacts); // Re-render
+        }
+
+        // 5. Update Indikator Jumlah
+        function updateUIIndicator() {
+            document.getElementById('selectedBadge').innerText = selectedNumbers.size;
+        }
+
+        // 6. Filter Pencarian
+        function filterContacts(keyword) {
+            const lower = keyword.toLowerCase();
+            const filtered = allContacts.filter(c => 
+                (c.name || '').toLowerCase().includes(lower) || 
+                c.number.includes(lower) || 
+                (c.pushname || '').toLowerCase().includes(lower)
+            );
+            renderContactList(filtered);
+        }
+
+        // --- UI INTERACTION LAINNYA ---
+        function toggleSource(source) {
+            currentSource = source;
+            document.querySelectorAll('.source-panel').forEach(el => el.classList.add('d-none'));
+            
+            if(source === 'manual') document.getElementById('panelManual').classList.remove('d-none');
+            else if(source === 'csv') document.getElementById('panelCsv').classList.remove('d-none');
+            else if(source === 'label') document.getElementById('panelLabel').classList.remove('d-none');
+            else if(source === 'contact') document.getElementById('panelContact').classList.remove('d-none');
+        }
+
+        function loadCSV(input) {
+            const reader = new FileReader();
+            reader.onload = e => {
+                const rows = e.target.result.split('\n');
+                const numbers = [], messages = [];
+                rows.forEach(r => {
+                    const cols = r.split(',');
+                    if (cols[0]) { numbers.push(cols[0].trim()); messages.push(cols[1]?.trim() || null); }
+                });
+                window.csvNumbers = numbers; window.csvMessages = messages;
+                Swal.fire('Info', `Berhasil memuat ${numbers.length} nomor dari CSV`, 'success');
+            };
+            reader.readAsText(input.files[0]);
+        }
+
+        // --- MAIN BLAST FUNCTION (UPDATED) ---
+        async function startBlast() {
+            const accountId = document.getElementById('blastAccount').value;
+            const message = document.getElementById('blastMessage').value;
+            const delay = parseInt(document.getElementById('blastDelay').value, 10);
+            const scheduleTime = document.getElementById('scheduleTime').value;
+
+            // 1. GATHER NUMBERS BASED ON SOURCE
+            let numbers = [];
+
+            if (currentSource === 'manual') {
+                numbers = document.getElementById('blastNumbers').value.split('\n').map(n => n.trim()).filter(Boolean);
+            } 
+            else if (currentSource === 'csv') {
+                numbers = window.csvNumbers || [];
+            } 
+            else if (currentSource === 'contact') {
+                // AMBIL DARI SET, BUKAN DARI DOM
+                numbers = Array.from(selectedNumbers);
+            } 
+            else if (currentSource === 'label') {
+                const labelId = document.getElementById('labelSelect').value;
+                if (!labelId) { Swal.fire('Error', 'Pilih label terlebih dahulu', 'error'); return; }
+                
+                try {
+                    document.getElementById('blastStatus').innerText = '🔄 Mengambil data label...';
+                    const res = await fetch(`${API}/wa/labels/${labelId}/members`, { headers: { Authorization: 'Bearer ' + token } });
+                    const members = await res.json();
+                    numbers = members.map(m => m.contact_number);
+                } catch(e) {
+                    Swal.fire('Error', 'Gagal mengambil data label', 'error'); return;
+                }
+            }
+
+            // 2. VALIDATION
+            if (!accountId || !numbers.length || !message) { 
+                Swal.fire({ icon: 'warning', title: 'Data Kurang', text: `Mohon lengkapi data. Total Nomor: ${numbers.length}` });
+                return; 
+            }
+
+            // 3. SCHEDULED SEND LOGIC
+            if (scheduleTime) {
+                const scheduledDate = new Date(scheduleTime);
+                const now = new Date();
+                if (scheduledDate <= now) { Swal.fire('Error', 'Waktu jadwal harus lebih besar dari sekarang', 'error'); return; }
+
+                document.getElementById('blastStatus').innerText = '📅 Menyimpan Jadwal...';
+                try {
+                    const res = await fetch(`${API}/wa/blast/schedule`, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
+                        body: JSON.stringify({ accountId, numbers, message, scheduleTime, delay })
+                    });
+                    const data = await res.json();
+                    if (res.ok) {
+                        Swal.fire('Sukses', 'Pesan berhasil dijadwalkan!', 'success');
+                        document.getElementById('blastStatus').innerText = `✅ Terjadwal: ${scheduleTime}`;
+                        setTimeout(() => { window.location.href = 'scheduled_blasts.html'; }, 1000);
+                    } else { throw new Error(data.message); }
+                } catch (e) { Swal.fire('Gagal', e.message || 'Error', 'error'); }
+                return;
+            }
+
+            // 4. IMMEDIATE SEND LOGIC
+            const startSend = async () => {
+                document.getElementById('blastStatus').innerText = '⏳ Memproses...';
+                try {
+                    const res = await fetch(`${API}/wa/blast/${accountId}`, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
+                        body: JSON.stringify({ numbers, message, delay })
+                    });
+                    const data = await res.json();
+                    if (!res.ok) {
+                        document.getElementById('blastStatus').innerText = '❌ Gagal';
+                        Swal.fire({ icon: 'error', title: 'Error', text: data.message });
+                        return;
+                    }
+                    document.getElementById('blastStatus').innerText = '🚀 Mengirim...';
+                } catch (e) {
+                    Swal.fire({ icon: 'error', title: 'Error', text: 'Gagal koneksi server' });
+                }
+            };
+           
+            startSend();
+        }
+
+        socket.on('wa:blast-progress', data => {
+            const percent = Math.round((data.index / data.total) * 100);
+            document.getElementById('progressBar').style.width = percent + '%';
+            document.getElementById('progressText').innerText = `${percent}% (${data.index}/${data.total})`;
+            document.getElementById('blastStatus').innerText = `📨 Mengirim ke: ${data.number}`;
+        });
+
+        socket.on('wa:blast-done', data => {
+            document.getElementById('blastStatus').innerHTML = `<span class="text-success">✅ Selesai (Sukses: ${data.success}, Gagal: ${data.failed})</span>`;
+        });
+    </script>
+</body>
+</html>

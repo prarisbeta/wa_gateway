@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Jadwal Blast - WhatsApp Gateway</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        body { background-color: #f8f9fa; }
+        #sidebar-wrapper { min-height: 100vh; margin-left: -15rem; transition: margin .25s ease-out; background: #fff; border-right: 1px solid #dee2e6; }
+        #sidebar-wrapper .sidebar-heading { padding: 1.2rem; font-size: 1.2rem; font-weight: bold; color: #00a884; border-bottom: 1px solid #dee2e6; }
+        #sidebar-wrapper .list-group-item { border: none; padding: 1rem 1.2rem; }
+        #sidebar-wrapper .list-group-item.active { background-color: #f0f2f5; color: #00a884; font-weight: bold; border-left: 4px solid #00a884; }
+        #page-content-wrapper { width: 100%; }
+        body.sb-sidenav-toggled #sidebar-wrapper { margin-left: 0; }
+        @media (min-width: 768px) {
+            #sidebar-wrapper { margin-left: 0; }
+            body.sb-sidenav-toggled #sidebar-wrapper { margin-left: -15rem; }
+        }
+        
+        /* Status Badges */
+        .badge-pending { background-color: #ffc107; color: #000; }
+        .badge-processing { background-color: #17a2b8; color: #fff; animation: pulse 1.5s infinite; }
+        .badge-completed { background-color: #28a745; color: #fff; }
+        .badge-failed { background-color: #dc3545; color: #fff; }
+
+        @keyframes pulse {
+            0% { opacity: 1; }
+            50% { opacity: 0.6; }
+            100% { opacity: 1; }
+        }
+    </style>
+</head>
+<body>
+    <div class="d-flex" id="wrapper">
+        <div id="sidebar-wrapper">
+            <div class="sidebar-heading"><i class="fab fa-whatsapp"></i> WA Gateway</div>
+            <div class="list-group list-group-flush">
+                <div class="text-center p-3"><i class="fas fa-spinner fa-spin"></i> Loading...</div>
+            </div>
+        </div>
+
+        <div id="page-content-wrapper">
+            <nav class="navbar navbar-expand-lg navbar-light bg-white border-bottom px-3">
+                <button class="btn btn-sm btn-outline-secondary" id="menu-toggle"><i class="fas fa-bars"></i></button>
+                <div class="ms-auto d-flex align-items-center gap-3">
+                    <a href="pricing.html" class="text-decoration-none text-dark" title="Top Up Paket">
+                        <div class="bg-light px-3 py-1 rounded-pill border hover-shadow">
+                            <i class="fas fa-coins text-warning me-1"></i> 
+                            <span id="userCredits" class="fw-bold">0</span> Credits
+                        </div>
+                    </a>
+                    
+                    <a href="profile.html" class="fw-bold text-secondary text-decoration-none" title="Lihat Profil">
+                        <i class="fas fa-user-circle me-1"></i> <span id="userNameDisplay">User</span>
+                    </a>
+                </div>
+            </nav>
+
+            <div class="container-fluid px-4 py-4">
+                <div class="d-flex justify-content-between align-items-center mb-4">
+                    <h3>📅 Daftar Jadwal Broadcast</h3>
+                    <div>
+                        <a href="blast_wa.html" class="btn btn-primary btn-sm me-2"><i class="fas fa-plus"></i> Buat Baru</a>
+                        <button onclick="loadSchedules()" class="btn btn-success btn-sm"><i class="fas fa-sync"></i> Refresh</button>
+                    </div>
+                </div>
+
+                <div class="card border-0 shadow-sm rounded-3">
+                    <div class="card-body">
+                        <div class="table-responsive">
+                            <table class="table table-hover align-middle">
+                                <thead class="table-light">
+                                    <tr>
+                                        <th width="5%">ID</th>
+                                        <th width="15%">Waktu Kirim</th>
+                                        <th width="15%">Akun Pengirim</th>
+                                        <th width="20%">Isi Pesan</th>
+                                        <th width="10%">Target</th>
+                                        <th width="10%">Status</th>
+                                        <th width="15%" class="text-end">Aksi</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="scheduleList"></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal fade" id="reportModal" tabindex="-1">
+        <div class="modal-dialog modal-lg">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title">Laporan Pengiriman (Realtime)</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="table-responsive">
+                        <table class="table table-sm table-striped align-middle">
+                            <thead class="table-light">
+                                <tr>
+                                    <th>Nomor Tujuan</th>
+                                    <th>Waktu Update</th>
+                                    <th>Status Terakhir</th>
+                                </tr>
+                            </thead>
+                            <tbody id="reportListBody"></tbody>
+                        </table>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Tutup</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="js/sidebar.js"></script>
+    <script>
+        document.getElementById("menu-toggle").addEventListener("click", function(e) { e.preventDefault(); document.body.classList.toggle("sb-sidenav-toggled"); });
+        
+        const API = '';
+        const token = localStorage.getItem('token');
+        if (!token) window.location.href = '/';
+        
+        // Inisialisasi Modal
+        const reportModal = new bootstrap.Modal(document.getElementById('reportModal'));
+
+        document.addEventListener('DOMContentLoaded', () => {
+            document.getElementById('userNameDisplay').innerText = localStorage.getItem('username') || 'User';
+            document.getElementById('userCredits').innerText = localStorage.getItem('credits') || '0';
+            loadSchedules();
+        });
+
+        function formatDateTime(isoString) {
+            if(!isoString) return '-';
+            const date = new Date(isoString);
+            return date.toLocaleString('id-ID', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+        }
+
+        async function loadSchedules() {
+            const tbody = document.getElementById('scheduleList');
+            try {
+                const res = await fetch(`${API}/wa/blast/scheduled`, { headers: { Authorization: 'Bearer ' + token } });
+                const data = await res.json();
+                
+                if (data.length === 0) {
+                    tbody.innerHTML = '<tr><td colspan="7" class="text-center py-4 text-muted">Belum ada jadwal.</td></tr>';
+                    return;
+                }
+
+                tbody.innerHTML = data.map(item => {
+                    let count = 0;
+                    try { count = JSON.parse(item.numbers).length; } catch(e){ count = '?'; }
+
+                    let badgeClass = 'badge-pending';
+                    let statusIcon = 'fa-clock';
+                    if(item.status === 'processing') { badgeClass = 'badge-processing'; statusIcon = 'fa-cog fa-spin'; }
+                    else if(item.status === 'completed') { badgeClass = 'badge-completed'; statusIcon = 'fa-check'; }
+                    else if(item.status === 'failed') { badgeClass = 'badge-failed'; statusIcon = 'fa-exclamation-triangle'; }
+
+                    // Button Logic
+                    let buttons = '';
+                    if (item.status === 'pending') {
+                        buttons += `<button onclick="deleteSchedule(${item.id})" class="btn btn-outline-danger btn-sm" title="Hapus"><i class="fas fa-trash"></i></button>`;
+                    } else {
+                        // Jika sudah jalan (processing/completed/failed), tampilkan tombol DETAIL
+                        buttons += `<button onclick="viewReport(${item.id})" class="btn btn-info btn-sm text-white" title="Lihat Laporan"><i class="fas fa-eye"></i> Detail</button>`;
+                    }
+
+                    return `
+                        <tr>
+                            <td>#${item.id}</td>
+                            <td class="fw-bold">${formatDateTime(item.schedule_time)}</td>
+                            <td><span class="badge bg-light text-dark border"><i class="fab fa-whatsapp text-success"></i> ${item.account_name}</span></td>
+                            <td><div class="text-truncate" style="max-width: 200px;">${item.message}</div></td>
+                            <td><span class="badge bg-primary rounded-pill">${count} Nomor</span></td>
+                            <td><span class="badge ${badgeClass}"><i class="fas ${statusIcon} me-1"></i> ${item.status.toUpperCase()}</span></td>
+                            <td class="text-end">${buttons}</td>
+                        </tr>
+                    `;
+                }).join('');
+            } catch (error) { console.error(error); }
+        }
+
+        // --- FUNGSI BARU: LIHAT DETAIL LAPORAN ---
+        async function viewReport(blastId) {
+            const tbody = document.getElementById('reportListBody');
+            tbody.innerHTML = '<tr><td colspan="3" class="text-center">Memuat data...</td></tr>';
+            reportModal.show();
+
+            try {
+                const res = await fetch(`${API}/wa/blast/report/${blastId}`, { headers: { Authorization: 'Bearer ' + token } });
+                const logs = await res.json();
+
+                if(logs.length === 0) {
+                    tbody.innerHTML = '<tr><td colspan="3" class="text-center">Belum ada laporan masuk (Mungkin masih proses).</td></tr>';
+                    return;
+                }
+
+                tbody.innerHTML = logs.map(log => {
+                    let statusBadge = '';
+                    
+                    // --- LOGIKA TAMPILAN STATUS CENTANG ---
+                    if(log.status === 'sent') {
+                        statusBadge = '<span class="badge bg-secondary"><i class="fas fa-check"></i> Terkirim (Server)</span>';
+                    } else if(log.status === 'delivered') {
+                        statusBadge = '<span class="badge bg-secondary"><i class="fas fa-check-double"></i> Diterima (HP)</span>';
+                    } else if(log.status === 'read') {
+                        statusBadge = '<span class="badge bg-primary"><i class="fas fa-check-double"></i> Dibaca (Biru)</span>';
+                    } else if(log.status === 'failed') {
+                        statusBadge = `<span class="badge bg-danger">Gagal: ${log.error_message || 'Unknown'}</span>`;
+                    } else {
+                        statusBadge = `<span class="badge bg-warning text-dark">${log.status}</span>`;
+                    }
+
+                    return `
+                        <tr>
+                            <td class="fw-bold">${log.recipient_number}</td>
+                            <td class="small text-muted">${formatDateTime(log.updated_at)}</td>
+                            <td>${statusBadge}</td>
+                        </tr>
+                    `;
+                }).join('');
+
+            } catch(e) {
+                tbody.innerHTML = '<tr><td colspan="3" class="text-center text-danger">Gagal memuat laporan.</td></tr>';
+            }
+        }
+
+        async function deleteSchedule(id) {
+            if(!confirm('Hapus jadwal ini?')) return;
+            await fetch(`${API}/wa/blast/scheduled/${id}`, { method: 'DELETE', headers: { Authorization: 'Bearer ' + token } });
+            loadSchedules();
+        }
+
+        setInterval(loadSchedules, 10000); // Auto refresh list utama
+    </script>
+</body>
+</html>

@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="id">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>WA Widget Generator - WhatsApp Gateway</title>
+    <link rel="icon" type="image/x-icon" href="/favicon.ico">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        body { background-color: #f8f9fa; overflow-x: hidden; }
+        #sidebar-wrapper { min-height: 100vh; margin-left: -15rem; transition: margin .25s ease-out; background: #fff; border-right: 1px solid #dee2e6; }
+        #sidebar-wrapper .sidebar-heading { padding: 1.2rem; font-size: 1.2rem; font-weight: bold; color: #00a884; border-bottom: 1px solid #dee2e6; }
+        #sidebar-wrapper .list-group-item { border: none; padding: 1rem 1.2rem; }
+        #sidebar-wrapper .list-group-item.active { background-color: #f0f2f5; color: #00a884; font-weight: bold; border-left: 4px solid #00a884; }
+        #page-content-wrapper { min-width: 100vw; }
+        body.sb-sidenav-toggled #sidebar-wrapper { margin-left: 0; }
+        @media (min-width: 768px) {
+            #sidebar-wrapper { margin-left: 0; }
+            #page-content-wrapper { min-width: 0; width: 100%; }
+            body.sb-sidenav-toggled #sidebar-wrapper { margin-left: -15rem; }
+        }
+        .card-custom { border: none; box-shadow: 0 0.125rem 0.25rem rgba(0, 0, 0, 0.075); border-radius: 10px; }
+        .preview-container {
+            position: relative;
+            height: 300px;
+            background: #e9ecef;
+            border-radius: 8px;
+            border: 2px dashed #ced4da;
+            overflow: hidden;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .code-output { background-color: #282c34; color: #61dafb; font-family: monospace; font-size: 0.85rem; border-radius: 8px; padding: 15px; min-height: 120px; }
+        
+        /* Animasi untuk Preview Model 3 & 5 */
+        @keyframes sp-pulse { 0% { transform: scale(1); } 50% { transform: scale(1.05); } 100% { transform: scale(1); } }
+    </style>
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+</head>
+
+<body>
+    <div class="d-flex" id="wrapper">
+        <div id="sidebar-wrapper">
+            <div class="sidebar-heading"><i class="fab fa-whatsapp"></i> WA Gateway</div>
+            <div class="list-group list-group-flush">
+                <div class="text-center p-3"><i class="fas fa-spinner fa-spin"></i> Loading...</div>
+            </div>
+        </div>
+
+
+        <div id="page-content-wrapper">
+            <nav class="navbar navbar-expand-lg navbar-light bg-white border-bottom px-3">
+                <button class="btn btn-sm btn-outline-secondary" id="menu-toggle"><i class="fas fa-bars"></i></button>
+                <div class="ms-auto d-flex align-items-center gap-3">
+                    <div class="bg-light px-3 py-1 rounded-pill border">
+                        <i class="fas fa-coins text-warning me-1"></i> <span id="userCredits" class="fw-bold">0</span> Credits
+                    </div>
+                    <span id="userNameDisplay" class="fw-bold text-secondary">User</span>
+                </div>
+            </nav>
+
+            <div class="container-fluid px-4 py-4">
+                <h3 class="mb-4"><i class="fas fa-comment-dots text-primary me-2"></i> WA Widget Generator</h3>
+
+                <div class="row">
+                    <div class="col-lg-5 mb-4">
+                        <div class="card card-custom">
+                            <div class="card-body">
+                                <form id="widgetForm">
+                                    <div class="mb-3">
+                                        <label class="form-label small fw-bold">Model Widget</label>
+                                        <select id="widgetModel" class="form-select">
+                                            <option value="1">Model 1: Classic Pill</option>
+                                            <option value="2">Model 2: Floating Circle</option>
+                                            <option value="3">Model 3: WhatsApp Glow</option>
+                                            <option value="4">Model 4: Square Sidebar</option>
+                                            <option value="5">Model 5: Animated Wave</option>
+                                        </select>
+                                    </div>
+                                    <div class="mb-3">
+                                        <label class="form-label small fw-bold">Nomor WhatsApp</label>
+                                        <input type="text" id="waNumber" class="form-control" value="628123456789">
+                                    </div>
+                                    <div id="textInputGroup" class="mb-3">
+                                        <label class="form-label small fw-bold">Teks Tombol</label>
+                                        <input type="text" id="btnText" class="form-control" value="Chat via WhatsApp">
+                                    </div>
+                                    <div class="row">
+                                        <div class="col-6 mb-3">
+                                            <label class="form-label small fw-bold">Warna</label>
+                                            <input type="color" id="btnColor" class="form-control form-control-color w-100" value="#25D366">
+                                        </div>
+                                        <div class="col-6 mb-3">
+                                            <label class="form-label small fw-bold">Posisi</label>
+                                            <select id="btnPosition" class="form-select">
+                                                <option value="right">Kanan</option>
+                                                <option value="left">Kiri</option>
+                                            </select>
+                                        </div>
+                                    </div>
+                                </form>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="col-lg-7 mb-4">
+                        <div class="card card-custom h-100">
+                            <div class="card-body">
+                                <p class="small fw-bold text-muted">Live Preview:</p>
+                                <div class="preview-container mb-4" id="previewBox"></div>
+
+                                <div class="d-flex justify-content-between align-items-end mb-2">
+                                    <p class="small text-muted mb-0">Salin script ini:</p>
+                                    <button class="btn btn-sm btn-primary" onclick="copyCode()"><i class="fas fa-copy"></i> Copy Script</button>
+                                </div>
+                                <textarea id="generatedCode" class="form-control code-output" readonly></textarea>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <script src="js/sidebar.js"></script>
+    <script>
+        // FUNGSI UTAMA GENERATE
+        function updateWidget() {
+            const num = document.getElementById('waNumber').value.replace(/\D/g, '');
+            const txt = document.getElementById('btnText').value;
+            const col = document.getElementById('btnColor').value.replace('#', '');
+            const mod = document.getElementById('widgetModel').value;
+            const pos = document.getElementById('btnPosition').value;
+            
+            // Sembunyikan text input jika model 2 (Circle)
+            document.getElementById('textInputGroup').style.display = (mod === "2") ? "none" : "block";
+
+            // 1. Generate Script untuk User (Sesuai API Node.js sebelumnya)
+            const domain = window.location.origin;
+            const pkgId = (parseInt(localStorage.getItem('credits')) > 0) ? 2 : 1; 
+            const scriptTag = `<script src="${domain}/api/widget-render.js?n=${num}&t=${encodeURIComponent(txt)}&c=${col}&m=${mod}&pkg=${pkgId}"><\/script>`;
+            document.getElementById('generatedCode').value = scriptTag;
+
+            // 2. Render Live Preview
+            renderPreviewLocal(num, txt, '#' + col, mod, pos, pkgId);
+        }
+
+        function renderPreviewLocal(num, txt, col, mod, pos, pkg) {
+            let style = `background:${col}; color:white; padding:12px 20px; text-decoration:none; display:flex; align-items:center; border-radius:50px; font-family:sans-serif; box-shadow:0 4px 10px rgba(0,0,0,0.1);`;
+            let containerPos = (pos === 'left') ? 'left:20px;' : 'right:20px;';
+            let content = `<span>${txt}</span>`;
+
+            // Logika CSS per model di preview
+            if(mod === "2") {
+                style = `background:${col}; color:white; width:60px; height:60px; border-radius:50%; display:flex; align-items:center; justify-content:center; text-decoration:none; box-shadow:0 4px 10px rgba(0,0,0,0.1);`;
+                content = ""; 
+            } else if(mod === "3") {
+                style += `box-shadow: 0 0 15px ${col}; animation: sp-pulse 2s infinite;`;
+            } else if(mod === "4") {
+                style += `border-radius: 8px;`;
+            } else if(mod === "5") {
+                style += `animation: sp-pulse 1.5s infinite;`;
+            }
+
+            const previewHtml = `
+                <div style="position:absolute; bottom:20px; ${containerPos} z-index:10; display:flex; flex-direction:column; align-items:center;">
+                    <a href="#" style="${style}" onclick="return false;">
+                        <svg viewBox="0 0 32 32" width="24" height="24" fill="white" style="${mod === "2" ? "" : "margin-right:8px;"}"><path d="M16 2a13.94 13.94 0 0 0-11.83 21.3L2 30l6.86-2.14A13.94 13.94 0 1 0 16 2zm0 25.56a11.53 11.53 0 0 1-5.91-1.61l-.42-.25-4.41 1.38 1.4-4.3-.27-.43A11.55 11.55 0 1 1 16 27.56zm6.34-8.66c-.35-.18-2.05-1-2.37-1.12-.31-.11-.54-.18-.77.18-.22.35-.9 1.12-1.1 1.35-.2.22-.4.25-.75.07a9.42 9.42 0 0 1-2.77-1.71 10.43 10.43 0 0 1-1.92-2.39c-.2-.35-.02-.54.15-.71.15-.15.35-.4.52-.61.18-.2.24-.35.35-.59.11-.24.06-.45-.03-.64-.09-.18-.77-1.86-1.05-2.54-.28-.67-.56-.58-.77-.59h-.66c-.24 0-.63.09-.96.45s-1.27 1.25-1.27 3.04 1.3 3.52 1.48 3.76c.18.24 2.56 3.9 6.2 5.48.87.38 1.54.6 2.07.77.87.28 1.66.24 2.29.15.7-.11 2.05-.84 2.34-1.64.29-.8.29-1.49.2-1.64-.08-.15-.31-.24-.65-.42z"/></svg>
+                        ${content}
+                    </a>
+                    ${pkg === 1 ? `<div style="font-size:9px; color:#999; margin-top:4px;">Powered by SebarPesan</div>` : ''}
+                </div>`;
+            
+            document.getElementById('previewBox').innerHTML = previewHtml;
+        }
+
+        async function copyCode() {
+            try {
+                const response = await fetch('/user/generate-widget-limit', { method: 'POST' });
+                const res = await response.json();
+
+                if (res.status === 'success') {
+                    const codeOutput = document.getElementById('generatedCode');
+                    codeOutput.select();
+                    navigator.clipboard.writeText(codeOutput.value);
+                    Swal.fire('Berhasil!', 'Script disalin ke clipboard.', 'success');
+                } else {
+                    Swal.fire('Limit Tercapai', res.message, 'error');
+                }
+            } catch (e) {
+                Swal.fire('Error', 'Gagal menghubungi server.', 'error');
+            }
+        }
+
+        // Event Listeners
+        document.addEventListener('DOMContentLoaded', () => {
+            const inputs = ['waNumber', 'btnText', 'btnColor', 'btnPosition', 'widgetModel'];
+            inputs.forEach(id => {
+                const el = document.getElementById(id);
+                el.addEventListener(el.tagName === 'SELECT' ? 'change' : 'input', updateWidget);
+            });
+            
+            // Init data user
+            document.getElementById('userNameDisplay').innerText = localStorage.getItem('username') || 'User';
+            document.getElementById('userCredits').innerText = localStorage.getItem('credits') || '0';
+            
+            updateWidget();
+        });
+
+        document.getElementById("menu-toggle").addEventListener("click", (e) => {
+            e.preventDefault();
+            document.body.classList.toggle("sb-sidenav-toggled");
+        });
+    </script>
+</body>
+</html>

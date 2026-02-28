@@ -1,0 +1,594 @@
+<!DOCTYPE html>
+<html lang="id">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dashboard - WhatsApp Gateway</title>
+    <link rel="icon" type="image/x-icon" href="/favicon.ico">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        body {
+            background-color: #f8f9fa;
+            overflow-x: hidden; /* Mencegah scroll horizontal saat animasi */
+        }
+
+        #wrapper {
+            display: flex;
+            width: 100%;
+            overflow-x: hidden;
+        }
+
+        /* Sidebar Styling */
+        #sidebar-wrapper {
+            min-height: 100vh;
+            margin-left: -15rem; /* Hidden by default on Mobile */
+            width: 15rem; /* Lebar Sidebar Tetap */
+            flex-shrink: 0; /* PENTING: Mencegah sidebar mengecil otomatis */
+            transition: margin .25s ease-out;
+            background: #fff;
+            border-right: 1px solid #dee2e6;
+            z-index: 1000;
+        }
+
+        #sidebar-wrapper .sidebar-heading {
+            padding: 1.2rem;
+            font-size: 1.2rem;
+            font-weight: bold;
+            color: #00a884;
+            border-bottom: 1px solid #dee2e6;
+            white-space: nowrap; /* Mencegah teks turun baris */
+        }
+
+        #sidebar-wrapper .list-group-item {
+            border: none;
+            padding: 1rem 1.2rem;
+            white-space: nowrap; /* Mencegah teks menu turun baris */
+        }
+
+        #sidebar-wrapper .list-group-item.active {
+            background-color: #f0f2f5;
+            color: #00a884;
+            font-weight: bold;
+            border-left: 4px solid #00a884;
+        }
+
+        /* Content Styling */
+        #page-content-wrapper {
+            flex-grow: 1; /* Konten mengisi sisa ruang */
+            width: 100%;
+            transition: margin .25s ease-out;
+        }
+
+        /* --- LOGIKA TOGGLE (Mobile) --- */
+        /* Saat ditoggle di HP, sidebar muncul (margin 0) */
+        body.sb-sidenav-toggled #sidebar-wrapper {
+            margin-left: 0;
+        }
+
+        /* --- LOGIKA DEKSTOP (Layar Besar) --- */
+        @media (min-width: 768px) {
+            #sidebar-wrapper {
+                margin-left: 0; /* Default Muncul di Desktop */
+            }
+
+            #page-content-wrapper {
+                min-width: 0;
+                width: 100%;
+            }
+
+            /* Saat ditoggle di Desktop, sidebar sembunyi (margin -15rem) */
+            body.sb-sidenav-toggled #sidebar-wrapper {
+                margin-left: -15rem;
+            }
+        }
+
+        /* Custom Cards */
+        .card-custom {
+            border: none;
+            box-shadow: 0 0.125rem 0.25rem rgba(0, 0, 0, 0.075);
+            border-radius: 10px;
+        }
+
+        .status-badge {
+            font-size: 0.8rem;
+            padding: 5px 10px;
+            border-radius: 20px;
+        }
+    </style>
+    <script src="https://cdn.socket.io/4.7.2/socket.io.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/qrcode/build/qrcode.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    <script src="js/sidebar.js"></script>
+</head>
+
+<body>
+    <div class="d-flex" id="wrapper">
+        <div id="sidebar-wrapper">
+            <div class="sidebar-heading"><i class="fab fa-whatsapp"></i> WA Gateway</div>
+            <div class="list-group list-group-flush">
+                <div class="text-center p-3"><i class="fas fa-spinner fa-spin"></i> Loading...</div>
+            </div>
+        </div>
+
+        <div id="page-content-wrapper">
+            <nav class="navbar navbar-expand-lg navbar-light bg-white border-bottom px-3">
+                <button class="btn btn-sm btn-outline-secondary" id="menu-toggle"><i class="fas fa-bars"></i></button>
+                
+                <div class="ms-auto d-flex align-items-center gap-3">
+                    <a href="pricing.html" class="text-decoration-none text-dark" title="Top Up Paket">
+                        <div class="bg-light px-3 py-1 rounded-pill border hover-shadow">
+                            <i class="fas fa-coins text-warning me-1"></i> 
+                            <span id="userCredits" class="fw-bold">0</span> Credits
+                        </div>
+                    </a>
+                    <a href="profile.html" class="fw-bold text-secondary text-decoration-none" title="Lihat Profil">
+                        <i class="fas fa-user-circle me-1"></i> <span id="userNameDisplay">User</span>
+                    </a>
+                </div>
+            </nav>
+
+            <div class="container-fluid px-4 py-4">
+                <h3 class="mb-4">Manajemen Akun</h3>
+
+                <div class="row mb-4">
+                    <div class="col-md-6">
+                        <div class="card card-custom p-3">
+                            <label class="form-label fw-bold">Tambah Akun Baru</label>
+                            <div class="input-group">
+                                <input type="text" id="accountName" class="form-control"
+                                    placeholder="Contoh: CS Toko 1">
+                                <button class="btn btn-success" onclick="createAccount()"><i class="fas fa-plus"></i>
+                                    Tambah</button>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-md-6">
+                        <div class="card card-custom p-3 d-flex align-items-center justify-content-center h-100 bg-success text-white"
+                            style="cursor: pointer;" onclick="location.href='blast_wa.html'">
+                            <h5 class="m-0"><i class="fas fa-paper-plane me-2"></i> Mulai Kampanye Blast</h5>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="card card-custom">
+                    <div class="card-body">
+                        <div class="table-responsive">
+                            <table class="table table-hover align-middle">
+                                <thead class="table-light">
+                                    <tr>
+                                        <th>ID</th>
+                                        <th>Nama Akun</th>
+                                        <th>Status</th>
+                                        <th class="text-end">Aksi</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="list">
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal fade" id="qrModal" tabindex="-1" data-bs-backdrop="static">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title">Scan QR Code</h5>
+                    <button type="button" class="btn-close" onclick="closeQR()"></button>
+                </div>
+                <div class="modal-body text-center">
+                    <canvas id="qrCanvas"></canvas>
+                    <p id="qrStatus" class="mt-2 text-muted">Menunggu QR...</p>
+                    <div class="alert alert-info small">Buka WhatsApp > Titik Tiga > Perangkat Tertaut > Tautkan
+                        Perangkat</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        // Sidebar Toggle Logic
+        document.getElementById("menu-toggle").addEventListener("click", function (e) {
+            e.preventDefault();
+            document.body.classList.toggle("sb-sidenav-toggled");
+        });
+
+        // --- CORE LOGIC ---
+        const API = '';
+        const token = localStorage.getItem('token');
+        if (!token) location.href = 'login.html';
+
+        const socket = io(API);
+        let currentAccountId = null;
+        let qrModalInstance;
+
+        // Elements
+        const listEl = document.getElementById('list');
+        const accountNameEl = document.getElementById('accountName');
+        const qrCanvas = document.getElementById('qrCanvas');
+        const qrStatus = document.getElementById('qrStatus');
+
+        // Init Bootstrap Modal
+       document.addEventListener('DOMContentLoaded', async () => {
+            const userRole = localStorage.getItem('role');
+            const username = localStorage.getItem('username') || 'User';
+            
+            // Panggil fungsi refresh saldo saat pertama kali buka dashboard
+            await refreshCredits(); 
+            
+            document.getElementById('userNameDisplay').innerText = username;
+            
+            // Sembunyikan form tambah akun jika user adalah Agent
+            if (userRole === 'agent') {
+                const addAccountInput = document.getElementById('accountName');
+                if (addAccountInput) {
+                    const cardContainer = addAccountInput.closest('.card');
+                    if (cardContainer) {
+                        cardContainer.parentElement.style.display = 'none';
+                    }
+                }
+            }
+            qrModalInstance = new bootstrap.Modal(document.getElementById('qrModal'));
+        });
+
+        function showQRModal() { qrModalInstance.show(); }
+        function closeQR() {
+            currentAccountId = null;
+            qrModalInstance.hide();
+        }
+
+        // Socket Events
+        socket.on('wa:qr', data => {
+            if (data.accountId !== currentAccountId) return;
+            QRCode.toCanvas(qrCanvas, data.qr, { width: 250 });
+            qrStatus.innerText = 'Silakan Scan Sekarang';
+            if (!document.querySelector('#qrModal.show')) showQRModal();
+        });
+
+        socket.on('wa:ready', data => {
+            if (data.accountId !== currentAccountId) return;
+            qrStatus.innerHTML = '<span class="text-success fw-bold">Berhasil Terhubung! ✅</span>';
+            loadAccounts();
+            setTimeout(() => { closeQR(); }, 1500);
+        });
+
+        socket.on('wa:status', data => {
+            const statusEl = document.getElementById(`status-${data.accountId}`);
+            if (!statusEl) return;
+
+            // Update UI Status Badge
+            let badgeClass = data.status === 'ready' ? 'bg-success' : (data.status === 'scanning' ? 'bg-warning text-dark' : 'bg-danger');
+            statusEl.innerHTML = `<span class="badge ${badgeClass} status-badge">${data.status.toUpperCase()}</span>`;
+
+            // Reload list to update buttons if status changed drastically
+            if (data.status === 'ready' || data.status === 'disconnected') {
+                loadAccounts();
+            }
+        });
+
+        socket.on('wa:credit-update', (data) => {
+            // Pastikan update hanya untuk user yang sedang login ini (opsional cek ID)
+            document.getElementById('userCredits').innerText = data.credits;
+            localStorage.setItem('credits', data.credits); // Update storage
+        });
+
+        async function refreshCredits() {
+            try {
+                const res = await fetch(`${API}/user/profile`, { 
+                    headers: { Authorization: 'Bearer ' + token } 
+                });
+                const data = await res.json();
+                if (data.credits !== undefined) {
+                    localStorage.setItem('credits', data.credits);
+                    document.getElementById('userCredits').innerText = data.credits;
+                }
+            } catch (e) { console.error("Gagal refresh credits", e); }
+        }
+
+        // Jalankan setiap 30 detik
+        setInterval(refreshCredits, 30000);
+
+        async function loadAccounts() {
+            const userRole = localStorage.getItem('role'); // Ambil role dari storage
+            const isAgent = (userRole === 'agent'); // Cek apakah dia agent
+
+            const res = await fetch(`${API}/wa/accounts`, { headers: { Authorization: 'Bearer ' + token } });
+            if (!res.ok) { localStorage.removeItem('token'); location.href = 'login.html'; return; }
+            const data = await res.json();
+
+            listEl.innerHTML = data.map(a => {
+                let badgeClass = a.status === 'ready' ? 'bg-success' : 'bg-secondary';
+                let buttons = '';
+                const disconnectBtn = userRole !== 'agent'
+                    ? `<button class="btn btn-sm btn-outline-warning disconnect-btn me-1" data-id="${a.id}" title="Disconnect"><i class="fas fa-power-off"></i></button>`
+                    : ''; // Agent dapat string kosong
+
+                const deleteBtn = userRole !== 'agent'
+                    ? `<button class="btn btn-sm btn-danger delete-btn" data-id="${a.id}"><i class="fas fa-trash"></i></button>`
+                    : '';
+
+                if (a.status === 'ready') {
+                    buttons = `
+                        ${disconnectBtn}
+                        <button class="btn btn-sm btn-outline-primary contact-btn me-1" data-id="${a.id}" title="Lihat Kontak">
+                            <i class="fas fa-address-book"></i>
+                        </button>
+                        <div class="btn-group">
+                            <button type="button" class="btn btn-sm btn-primary dropdown-toggle" data-bs-toggle="dropdown">Grab</button>
+                            <ul class="dropdown-menu">
+                                <li><a class="dropdown-item grab-btn" href="#" data-id="${a.id}">Grab Kontak (HP)</a></li>
+                                <li><a class="dropdown-item grab-group-btn" href="#" data-id="${a.id}">Grab Grup</a></li>
+                            </ul>
+                        </div>
+                    `;
+                } else {
+                    buttons = `
+                        <button class="btn btn-sm btn-success init-btn me-1" data-id="${a.id}"><i class="fas fa-qrcode"></i> Scan</button>
+                        ${deleteBtn}`;
+                }
+
+                return `
+                    <tr>
+                        <td>#${a.id}</td>
+                        <td class="fw-bold">${a.name}</td>
+                        <td id="status-${a.id}"><span class="badge ${badgeClass} status-badge">${a.status.toUpperCase()}</span></td>
+                        <td class="text-end">${buttons}</td>
+                    </tr>
+                `;
+            }).join('');
+
+            // Tambahan: Sembunyikan form "Tambah Akun" jika user adalah agent
+            const addAccountSection = document.getElementById('accountName')?.closest('.card');
+            if (isAgent && addAccountSection) {
+                addAccountSection.style.display = 'none';
+            }
+        }
+
+        async function createAccount() {
+            const name = accountNameEl.value.trim();
+            
+            // Validasi input kosong dengan SweetAlert
+            if (!name) {
+                return Swal.fire({
+                    icon: 'warning',
+                    title: 'Perhatian',
+                    text: 'Nama akun wajib diisi!'
+                });
+            }
+
+            try {
+                // Tampilkan loading saat memproses
+                Swal.fire({
+                    title: 'Memproses...',
+                    text: 'Sedang menambahkan akun',
+                    allowOutsideClick: false,
+                    didOpen: () => { Swal.showLoading(); }
+                });
+
+                const res = await fetch(`${API}/wa/account`, {
+                    method: 'POST',
+                    headers: { 
+                        'Content-Type': 'application/json', 
+                        Authorization: 'Bearer ' + token 
+                    },
+                    body: JSON.stringify({ name })
+                });
+
+                const result = await res.json();
+
+                // LOGIKA PENANGANAN ERROR SESUAI GAMBAR
+                if (!res.ok || result.success === false) {
+                    // Tutup loading dan tampilkan Error
+                    return Swal.fire({
+                        icon: 'error',
+                        title: 'Akses Ditolak',
+                        text: result.message || 'Gagal membuat akun baru.',
+                        confirmButtonColor: '#d33'
+                    });
+                }
+
+                // Jika Sukses
+                Swal.fire({
+                    icon: 'success',
+                    title: 'Berhasil',
+                    text: 'Akun berhasil dibuat!',
+                    timer: 1500,
+                    showConfirmButton: false
+                });
+
+                accountNameEl.value = '';
+                loadAccounts();
+
+            } catch (e) {
+                console.error(e);
+                Swal.fire({
+                    icon: 'error',
+                    title: 'Koneksi Gagal',
+                    text: 'Tidak dapat menghubungi server.'
+                });
+            }
+        }
+
+        async function initWA(id) {
+            currentAccountId = id;
+            qrStatus.innerText = 'Menghubungkan ke server...';
+            showQRModal();
+            await fetch(`${API}/wa/init/${id}`, { method: 'POST', headers: { Authorization: 'Bearer ' + token } });
+        }
+
+        async function logoutWA(id) {
+            // Konfirmasi menggunakan SweetAlert
+            const confirm = await Swal.fire({
+                title: 'Konfirmasi Logout',
+                text: "Apakah Anda yakin ingin memutuskan koneksi WhatsApp ini?",
+                icon: 'warning',
+                showCancelButton: true,
+                confirmButtonColor: '#3085d6',
+                cancelButtonColor: '#d33',
+                confirmButtonText: 'Ya, Logout!'
+            });
+
+            if (!confirm.isConfirmed) return;
+
+            try {
+                const res = await fetch(`${API}/wa/logout/${id}`, { 
+                    method: 'POST', 
+                    headers: { Authorization: 'Bearer ' + token } 
+                });
+                
+                const result = await res.json();
+
+                if (!res.ok || result.success === false) {
+                    return Swal.fire('Gagal', result.message, 'error');
+                }
+
+                Swal.fire('Berhasil', 'Koneksi berhasil diputus', 'success');
+                loadAccounts();
+            } catch (e) {
+                Swal.fire('Error', 'Gagal koneksi ke server', 'error');
+            }
+        }
+
+        async function deleteSession(id) {
+            // 1. CEK ROLE (Proteksi di Frontend)
+            if (localStorage.getItem('role') === 'agent') {
+                return Swal.fire({
+                    icon: 'error',
+                    title: 'Akses Ditolak',
+                    text: 'Agent tidak diizinkan menghapus akun!',
+                    confirmButtonColor: '#d33'
+                });
+            }
+
+            // 2. KONFIRMASI HAPUS
+            const confirmResult = await Swal.fire({
+                title: 'Hapus Permanen?',
+                text: "Anda yakin ingin menghapus akun & sesi ini? Data tidak bisa dikembalikan!",
+                icon: 'warning',
+                showCancelButton: true,
+                confirmButtonColor: '#d33', // Merah untuk bahaya
+                cancelButtonColor: '#3085d6',
+                confirmButtonText: 'Ya, Hapus!',
+                cancelButtonText: 'Batal'
+            });
+
+            // Jika user klik Batal, berhenti di sini
+            if (!confirmResult.isConfirmed) return;
+
+            // 3. PROSES KE SERVER
+            try {
+                // Tampilkan Loading
+                Swal.fire({
+                    title: 'Menghapus...',
+                    text: 'Sedang membersihkan data sesi',
+                    allowOutsideClick: false,
+                    didOpen: () => { Swal.showLoading(); }
+                });
+
+                const res = await fetch(`${API}/wa/delete/${id}`, {
+                    method: 'POST',
+                    headers: { Authorization: 'Bearer ' + token }
+                });
+
+                const result = await res.json();
+
+                // Cek Respon Server
+                if (res.ok) {
+                    Swal.fire({
+                        icon: 'success',
+                        title: 'Terhapus!',
+                        text: 'Sesi WhatsApp berhasil dihapus.',
+                        timer: 1500,
+                        showConfirmButton: false
+                    });
+                    loadAccounts(); // Refresh tabel
+                } else {
+                    Swal.fire({
+                        icon: 'error',
+                        title: 'Gagal',
+                        text: result.message || 'Gagal menghapus sesi. Pastikan disconnect dulu.'
+                    });
+                }
+
+            } catch (e) {
+                console.error(e);
+                Swal.fire({
+                    icon: 'error',
+                    title: 'Error Koneksi',
+                    text: 'Tidak dapat menghubungi server.'
+                });
+            }
+        }
+
+        async function topupAgent(id) {
+            const amount = prompt("Masukkan jumlah saldo yang ingin ditambahkan:");
+            if (!amount) return;
+
+            try {
+                await fetch(`${API}/wa/credits/topup`, {
+                    method: 'POST',
+                    headers: { 
+                        'Content-Type': 'application/json',
+                        Authorization: 'Bearer ' + token 
+                    },
+                    body: JSON.stringify({ userId: id, amount: parseInt(amount) })
+                });
+                alert('Topup berhasil!');
+                // Refresh list agent jika ada di halaman agent
+            } catch (e) {
+                alert('Gagal topup');
+            }
+        }
+
+        async function grabContacts(id) {
+            if (!confirm('Ambil semua kontak?')) return;
+            alert('Sedang memproses...');
+            try {
+                const res = await fetch(`${API}/wa/grab-contacts/${id}`, { method: 'POST', headers: { Authorization: 'Bearer ' + token } });
+                const result = await res.json();
+                alert(`Selesai! ${result.total_grabbed} kontak diambil.`);
+            } catch (e) { alert('Error koneksi'); }
+        }
+
+        async function grabGroups(id) {
+            if (!confirm('Ambil semua Grup?')) return;
+            alert('Sedang memproses...');
+            try {
+                const res = await fetch(`${API}/wa/grab-groups/${id}`, { method: 'POST', headers: { Authorization: 'Bearer ' + token } });
+                const result = await res.json();
+                alert(`Selesai! ${result.total_grabbed} grup diambil.`);
+            } catch (e) { alert('Error koneksi'); }
+        }
+
+        function logout() { 
+            localStorage.removeItem('token'); 
+            location.href = 'login.html'; 
+        }
+
+        // Event Delegation
+        listEl.addEventListener('click', e => {
+            const target = e.target.closest('button') || e.target.closest('a'); // Handle icon click
+            if (!target) return;
+            const id = target.dataset.id;
+
+            if (target.classList.contains('init-btn')) initWA(id);
+            if (target.classList.contains('disconnect-btn')) logoutWA(id);
+            if (target.classList.contains('delete-btn')) deleteSession(id);
+            if (target.classList.contains('grab-btn')) grabContacts(id);
+            if (target.classList.contains('grab-group-btn')) grabGroups(id);
+            if (target.classList.contains('contact-btn')) {
+                localStorage.setItem('selected_account_id', id);
+                window.location.href = 'contacts.html';
+            }
+        });
+        loadAccounts();
+    </script>
+</body>
+
+</html>

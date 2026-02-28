@@ -1,0 +1,905 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Kontak - WhatsApp Gateway</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        body { background-color: #f8f9fa; }
+        #sidebar-wrapper { min-height: 100vh; margin-left: -15rem; transition: margin .25s ease-out; background: #fff; border-right: 1px solid #dee2e6; }
+        #sidebar-wrapper .sidebar-heading { padding: 1.2rem; font-size: 1.2rem; font-weight: bold; color: #00a884; border-bottom: 1px solid #dee2e6; }
+        #sidebar-wrapper .list-group-item { border: none; padding: 1rem 1.2rem; }
+        #sidebar-wrapper .list-group-item.active { background-color: #f0f2f5; color: #00a884; font-weight: bold; border-left: 4px solid #00a884; }
+        #page-content-wrapper { width: 100%; }
+        body.sb-sidenav-toggled #sidebar-wrapper { margin-left: 0; }
+        @media (min-width: 768px) {
+            #sidebar-wrapper { margin-left: 0; }
+            body.sb-sidenav-toggled #sidebar-wrapper { margin-left: -15rem; }
+        }
+        .action-btn { width: 32px; height: 32px; padding: 0; display: inline-flex; align-items: center; justify-content: center; }
+        
+        /* Pagination Style */
+        .page-link { color: #00a884; cursor: pointer; }
+        .page-item.active .page-link { background-color: #00a884; border-color: #00a884; color: white; }
+        
+        /* Tab Style */
+        .nav-tabs .nav-link { color: #555; }
+        .nav-tabs .nav-link.active { color: #00a884; font-weight: bold; border-bottom: 3px solid #00a884; }
+    </style>
+</head>
+<body>
+    <div class="d-flex" id="wrapper">
+        <div id="sidebar-wrapper">
+            <div class="sidebar-heading"><i class="fab fa-whatsapp"></i> WA Gateway</div>
+            <div class="list-group list-group-flush">
+                <div class="text-center p-3"><i class="fas fa-spinner fa-spin"></i> Loading...</div>
+            </div>
+        </div>
+
+        <div id="page-content-wrapper">
+            <nav class="navbar navbar-expand-lg navbar-light bg-white border-bottom px-3">
+                <button class="btn btn-sm btn-outline-secondary" id="menu-toggle"><i class="fas fa-bars"></i></button>
+                
+                <div class="ms-auto d-flex align-items-center gap-3">
+                    <a href="pricing.html" class="text-decoration-none text-dark" title="Top Up Paket">
+                        <div class="bg-light px-3 py-1 rounded-pill border hover-shadow">
+                            <i class="fas fa-coins text-warning me-1"></i> 
+                            <span id="userCredits" class="fw-bold">0</span> Credits
+                        </div>
+                    </a>
+                    
+                    <a href="profile.html" class="fw-bold text-secondary text-decoration-none" title="Lihat Profil">
+                        <i class="fas fa-user-circle me-1"></i> <span id="userNameDisplay">User</span>
+                    </a>
+                </div>
+            </nav>
+
+            <div class="container-fluid px-4 py-4">
+                <div class="d-flex justify-content-between align-items-center mb-4">
+                    <h3>Database Kontak</h3>
+                    <div>
+                        <button onclick="cleanupContacts()" class="btn btn-outline-danger me-2 btn-sm"><i class="fas fa-trash-alt"></i> Hapus "Tanpa Nama"</button>
+                        <button onclick="loadContacts()" class="btn btn-success btn-sm"><i class="fas fa-sync"></i> Refresh Data</button>
+                    </div>
+                </div>
+
+                <div class="card border-0 shadow-sm rounded-3">
+                    <div class="card-body">
+                        
+                        <div class="row mb-3">
+                            <div class="col-md-4">
+                                <label class="form-label small text-muted">Pilih Akun Sumber:</label>
+                                <select id="accountSelect" class="form-select" onchange="loadContacts()">
+                                    <option value="" disabled selected>Loading...</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <ul class="nav nav-tabs mb-3" id="contactTabs">
+                            <li class="nav-item">
+                                <a class="nav-link active" href="#" onclick="switchTab('user')">
+                                    <i class="fas fa-user"></i> Kontak Personal
+                                </a>
+                            </li>
+                            <li class="nav-item">
+                                <a class="nav-link" href="#" onclick="switchTab('group')">
+                                    <i class="fas fa-users"></i> Grup WhatsApp
+                                </a>
+                            </li>
+                            <li class="nav-item">
+                                <a class="nav-link" href="#" onclick="switchTab('label')">
+                                    <i class="fas fa-tags"></i> List Broadcast / Label
+                                </a>
+                            </li>
+                        </ul>
+
+                        <div class="row g-2 mb-3 align-items-center">
+                            <div class="col-md-6">
+                                <div class="input-group">
+                                    <span class="input-group-text bg-white"><i class="fas fa-search"></i></span>
+                                    <input type="text" id="searchInput" class="form-control" placeholder="Cari Nama atau Nomor..." onkeyup="resetAndFilter()">
+                                </div>
+                            </div>
+                            <div class="col-md-6 text-end">
+                                <button onclick="openGroupModal()" class="btn btn-primary" id="btnBulkGroup" disabled>
+                                    <i class="fas fa-folder-plus"></i> Add to List Group
+                                </button>
+                                 <button class="btn btn-success" onclick="exportContacts()">
+                                    <i class="fas fa-file-excel me-1"></i> Export Excel
+                                </button>
+                                <button class="btn btn-primary" onclick="document.getElementById('importFile').click()">
+                                    <i class="fas fa-file-import me-1"></i> Import CSV/Excel
+                                </button>
+                                <input type="file" id="importFile" hidden accept=".csv, .xlsx" onchange="importContacts(this)">
+                                <a href="#" onclick="downloadTemplate()" class="btn btn-link btn-sm">Download Template</a>                               
+                            </div>
+                        </div>
+
+                        <div class="d-flex justify-content-between align-items-center">
+                            <p id="totalCount" class="text-muted small mb-0">Total: 0 Data</p>
+                            <small class="text-muted fst-italic">Halaman <span id="pageIndicator">1</span></small>
+                        </div>
+
+                        <div class="table-responsive mt-2">
+                            <table class="table table-hover align-middle">
+                                <thead class="table-light">
+                                    <tr>
+                                        <th width="5%"><input type="checkbox" id="checkAll" onchange="toggleAll(this)"></th>
+                                        <th>Nama Kontak / Grup</th>
+                                        <th>Nomor / ID</th>
+                                        <th>Tipe</th>
+                                        <th class="text-end">Aksi</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="contactTableBody">
+                                    <tr><td colspan="5" class="text-center py-4">Silakan pilih akun terlebih dahulu...</td></tr>
+                                </tbody>
+                            </table>
+                        </div>
+
+                        <nav aria-label="Page navigation" class="mt-3">
+                            <ul class="pagination justify-content-center" id="paginationControls">
+                            </ul>
+                        </nav>
+
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal fade" id="groupModal" tabindex="-1">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title">Tambahkan ke List Blast</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <label class="form-label">Pilih Label / Kategori:</label>
+                    <div class="input-group mb-3">
+                        <select id="labelSelect" class="form-select">
+                            <option value="">Loading...</option>
+                        </select>
+                        <button class="btn btn-outline-secondary" onclick="createLabel()">+ Baru</button>
+                    </div>
+                    <div class="alert alert-info small">
+                        Kontak yang dipilih akan disimpan ke dalam label ini untuk memudahkan pengiriman pesan massal (Blast).
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-primary" onclick="saveToGroup()">Simpan</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal fade" id="manageListModal" tabindex="-1">
+        <div class="modal-dialog modal-lg">
+            <div class="modal-content">
+                <div class="modal-header bg-light">
+                    <h5 class="modal-title"><i class="fas fa-tasks me-2"></i> Kelola List: <span id="manageListName" class="fw-bold">...</span></h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="d-flex justify-content-between mb-3">
+                        <input type="text" id="searchMemberInput" class="form-control w-50" placeholder="Cari nomor di list ini..." onkeyup="filterMemberTable()">
+                        <button class="btn btn-outline-danger btn-sm" onclick="deleteCurrentLabel()">
+                            <i class="fas fa-trash-alt"></i> Hapus List Ini Permanen
+                        </button>
+                    </div>
+                    
+                    <div class="table-responsive border rounded" style="max-height: 400px; overflow-y: auto;">
+                        <table class="table table-sm table-hover mb-0">
+                            <thead class="table-light sticky-top">
+                                <tr>
+                                    <th>No</th>
+                                    <th>Nama</th>
+                                    <th>Nomor</th>
+                                    <th class="text-end">Aksi</th>
+                                </tr>
+                            </thead>
+                            <tbody id="memberListBody">
+                                </tbody>
+                        </table>
+                    </div>
+                    <div id="memberLoading" class="text-center p-3 d-none">
+                        <div class="spinner-border text-primary spinner-border-sm"></div> Memuat data...
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Tutup</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <script src="js/sidebar.js"></script>
+    <script>
+        // --- SETUP & UTILS ---
+        document.getElementById("menu-toggle").addEventListener("click", function(e) { e.preventDefault(); document.body.classList.toggle("sb-sidenav-toggled"); });
+        function logout() { localStorage.removeItem('token'); location.href = 'login.html'; }
+
+        const API = '';
+        const token = localStorage.getItem('token');
+        if (!token) window.location.href = '/';
+
+        // --- GLOBAL VARIABLES ---
+        let rawData = [];           // Data mentah dari API
+        let filteredData = [];      // Data setelah difilter (Search & Tab)
+        let currentTab = 'user';    // Default tab: 'user'
+        let currentPage = 1;        // Halaman aktif
+        let manageListModal;
+        let currentManageLabelId = null;
+        const itemsPerPage = 10;    // Jumlah item per halaman
+        let groupModal;
+
+        document.addEventListener('DOMContentLoaded', () => {
+            const username = localStorage.getItem('username') || 'Admin';
+            const credits = localStorage.getItem('credits') || '0';
+            document.getElementById('userNameDisplay').innerText = username;
+            document.getElementById('userCredits').innerText = credits;
+            groupModal = new bootstrap.Modal(document.getElementById('groupModal'));
+            manageListModal = new bootstrap.Modal(document.getElementById('manageListModal'));
+            loadAccounts();
+        });
+
+        // --- 1. LOAD ACCOUNTS ---
+        async function loadAccounts() {
+            try {
+                const res = await fetch(`${API}/wa/accounts`, { headers: { Authorization: 'Bearer ' + token } });
+                const accounts = await res.json();
+                const select = document.getElementById('accountSelect');
+                select.innerHTML = '<option value="" disabled selected>Pilih Akun WA...</option>';
+                
+                accounts.forEach(acc => {
+                    if(acc.status === 'ready') select.innerHTML += `<option value="${acc.id}">${acc.name} (${acc.id})</option>`;
+                });
+
+                // Auto Select Logic
+                const savedId = localStorage.getItem('selected_account_id');
+                if (savedId) {
+                    select.value = savedId;
+                    loadContacts();
+                    localStorage.removeItem('selected_account_id');
+                } else if(accounts.length > 0 && accounts[0].status === 'ready') {
+                    select.value = accounts[0].id;
+                    loadContacts();
+                }
+            } catch (err) { console.error(err); }
+        }
+
+        // --- 2. LOAD CONTACTS FROM API ---
+        async function loadContacts() {
+            const accountId = document.getElementById('accountSelect').value;
+            if(!accountId) return;
+            
+            const tbody = document.getElementById('contactTableBody');
+            tbody.innerHTML = '<tr><td colspan="5" class="text-center py-4"><div class="spinner-border text-success" role="status"></div><br>Sedang memuat data...</td></tr>';
+
+            try {
+                const res = await fetch(`${API}/wa/contacts/${accountId}`, { headers: { Authorization: 'Bearer ' + token } });
+                rawData = await res.json();
+                resetAndFilter(); // Proses data setelah diload
+            } catch (err) { 
+                tbody.innerHTML = '<tr><td colspan="5" class="text-center text-danger">Gagal koneksi ke server</td></tr>'; 
+            }
+        }
+
+        // --- FUNGSI BARU: LOAD LABELS KE TABEL UTAMA ---
+        async function loadLabelsToTable() {
+            const tbody = document.getElementById('contactTableBody');
+            tbody.innerHTML = '<tr><td colspan="5" class="text-center py-4"><div class="spinner-border text-primary" role="status"></div><br>Memuat List...</td></tr>';
+
+            try {
+                const res = await fetch(`${API}/wa/labels`, { headers: { Authorization: 'Bearer ' + token } });
+                const labels = await res.json();
+
+                // Mapping data label agar cocok dengan struktur rawData kontak
+                rawData = labels.map(l => ({
+                    name: l.name,
+                    number: l.id.toString(), // ID Label disimpan di kolom number
+                    type: 'label',
+                    pushname: '-' 
+                }));
+
+                resetAndFilter();
+            } catch (err) {
+                tbody.innerHTML = '<tr><td colspan="5" class="text-center text-danger">Gagal memuat label</td></tr>';
+            }
+        }
+
+        async function deleteLabel(id) {
+            const result = await Swal.fire({
+                title: 'Hapus List ini?',
+                text: "Kontak di dalamnya tidak akan terhapus dari database utama.",
+                icon: 'warning',
+                showCancelButton: true,
+                confirmButtonColor: '#d33',
+                cancelButtonColor: '#3085d6',
+                confirmButtonText: 'Ya, hapus!',
+                cancelButtonText: 'Batal'
+            });
+
+            if (!result.isConfirmed) return;
+            
+            try {
+                const res = await fetch(`${API}/wa/labels/${id}`, { method: 'DELETE', headers: { Authorization: 'Bearer ' + token } });
+                if(res.ok) {
+                    Swal.fire('Terhapus!', 'List berhasil dihapus.', 'success');
+                    loadLabelsToTable(); // Reload tabel
+                } else {
+                    Swal.fire('Gagal', 'Gagal menghapus list', 'error');
+                }
+            } catch(e) { 
+                Swal.fire('Error', 'Gagal koneksi', 'error'); 
+            }
+        }
+
+        async function openManageList(id, name) {
+            currentManageLabelId = id;
+            document.getElementById('manageListName').innerText = name;
+            document.getElementById('memberListBody').innerHTML = '';
+            document.getElementById('memberLoading').classList.remove('d-none');
+            
+            manageListModal.show();
+
+            try {
+                const res = await fetch(`${API}/wa/labels/${id}/members`, { 
+                    headers: { Authorization: 'Bearer ' + token } 
+                });
+                const members = await res.json();
+                renderMembers(members);
+            } catch (e) {
+                document.getElementById('memberListBody').innerHTML = '<tr><td colspan="4" class="text-center text-danger">Gagal memuat data</td></tr>';
+            } finally {
+                document.getElementById('memberLoading').classList.add('d-none');
+            }
+        }
+
+        function exportContacts() {
+            // Ambil data dari tabel yang ada
+            const table = document.querySelector("whatsapp_contacts"); 
+            const wb = XLSX.utils.table_to_book(table, { sheet: "Kontak" });
+            XLSX.writeFile(wb, "Daftar_Kontak.xlsx");
+        }
+
+        // 2. Fungsi Download Template
+        function downloadTemplate() {
+            const data = [
+                { "Nama": "Budi", "Nomor": "628123456789" },
+                { "Nama": "Siti", "Nomor": "628987654321" }
+            ];
+            const ws = XLSX.utils.json_to_sheet(data);
+            const wb = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(wb, ws, "Template");
+            XLSX.writeFile(wb, "Template_Kontak.xlsx");
+        }
+
+        // 3. Fungsi Import
+       async function importContacts(input) {
+            const file = input.files[0];
+            if (!file) return;
+
+            // 1. Ambil daftar akun yang 'ready' untuk ditampilkan di dialog pop-up
+            const accountSelect = document.getElementById('accountSelect');
+            const options = {};
+            
+            // Mengambil opsi dari dropdown yang sudah ada di halaman
+            Array.from(accountSelect.options).forEach(opt => {
+                if (opt.value && opt.value !== "") {
+                    options[opt.value] = opt.text;
+                }
+            });
+
+            if (Object.keys(options).length === 0) {
+                Swal.fire('Error', 'Tidak ada akun WhatsApp yang siap.', 'error');
+                input.value = '';
+                return;
+            }
+
+            // 2. Munculkan Dialog Pop-up untuk memilih akun
+            const { value: selectedAccountId } = await Swal.fire({
+                title: 'Pilih Akun WhatsApp',
+                text: 'Data kontak akan dihubungkan ke akun yang Anda pilih di bawah ini:',
+                input: 'select',
+                inputOptions: options,
+                inputPlaceholder: '-- Pilih Akun --',
+                showCancelButton: true,
+                confirmButtonColor: '#00a884',
+                inputValidator: (value) => {
+                    return new Promise((resolve) => {
+                        if (value) {
+                            resolve();
+                        } else {
+                            resolve('Anda harus memilih akun!');
+                        }
+                    });
+                }
+            });
+
+            // Jika user menekan cancel
+            if (!selectedAccountId) {
+                input.value = '';
+                return;
+            }
+
+            // 3. Proses pembacaan file Excel setelah akun dipilih
+            const reader = new FileReader();
+            reader.onload = async (e) => {
+                const data = new Uint8Array(e.target.result);
+                const workbook = XLSX.read(data, { type: 'array' });
+                const sheet = workbook.Sheets[workbook.SheetNames[0]];
+                const jsonData = XLSX.utils.sheet_to_json(sheet);
+
+                if (jsonData.length === 0) {
+                    input.value = '';
+                    return Swal.fire('Error', 'File kosong atau format salah', 'error');
+                }
+
+                Swal.fire({ 
+                    title: 'Sedang Mengimport...', 
+                    text: 'Mohon tunggu sebentar',
+                    allowOutsideClick: false,
+                    didOpen: () => Swal.showLoading() 
+                });
+
+                const cleanData = jsonData.map(item => ({
+                    name: item.Nama || item.name || 'No Name',
+                    number: String(item.Nomor || item.number || '').replace(/[^0-9]/g, ''),
+                    pushname: item.Pushname || item.pushname || '',
+                    type: 'user', 
+                    account_id: selectedAccountId // Menggunakan ID yang dipilih dari pop-up
+                })).filter(item => item.number.length > 5);
+
+                try {
+                    const res = await fetch(`${API}/wa/contacts/import`, {
+                        method: 'POST',
+                        headers: { 
+                            'Content-Type': 'application/json', 
+                            Authorization: 'Bearer ' + token 
+                        },
+                        body: JSON.stringify({ contacts: cleanData })
+                    });
+                    
+                    const resData = await res.json();
+                    if (res.ok) {
+                        Swal.fire('Sukses', resData.message, 'success').then(() => location.reload());
+                    } else {
+                        Swal.fire('Gagal', resData.message, 'error');
+                    }
+                } catch (err) {
+                    Swal.fire('Error', 'Terjadi kesalahan koneksi', 'error');
+                } finally {
+                    input.value = ''; // Reset input file
+                }
+            };
+            reader.readAsArrayBuffer(file);
+        }
+
+        function renderMembers(members) {
+            const tbody = document.getElementById('memberListBody');
+            if (members.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="4" class="text-center text-muted py-3">List ini masih kosong.</td></tr>';
+                return;
+            }
+
+            tbody.innerHTML = members.map((m, index) => `
+                <tr class="member-row">
+                    <td>${index + 1}</td>
+                    <td class="fw-bold">${m.name || m.pushname || '-'}</td>
+                    <td>${m.contact_number}</td>
+                    <td class="text-end">
+                        <button class="btn btn-sm btn-light text-danger" onclick="removeMember('${m.contact_number}')" title="Hapus dari list">
+                            <i class="fas fa-times"></i>
+                        </button>
+                    </td>
+                </tr>
+            `).join('');
+        }
+
+        async function removeMember(number) {
+            const result = await Swal.fire({
+                title: 'Hapus Anggota?',
+                text: `Hapus nomor ${number} dari list ini?`,
+                icon: 'warning',
+                showCancelButton: true,
+                confirmButtonColor: '#d33',
+                cancelButtonColor: '#3085d6',
+                confirmButtonText: 'Ya, hapus!'
+            });
+
+            if(!result.isConfirmed) return;
+
+            try {
+                const res = await fetch(`${API}/wa/labels/${currentManageLabelId}/members/${number}`, {
+                    method: 'DELETE',
+                    headers: { Authorization: 'Bearer ' + token }
+                });
+                
+                if (res.ok) {
+                    // Refresh data list tanpa tutup modal
+                    const name = document.getElementById('manageListName').innerText;
+                    openManageList(currentManageLabelId, name);
+                    Swal.fire('Dihapus!', 'Anggota berhasil dihapus dari list.', 'success');
+                } else {
+                    Swal.fire('Gagal', 'Gagal menghapus anggota', 'error');
+                }
+            } catch(e) { Swal.fire('Error', 'Error koneksi', 'error'); }
+        }
+
+        async function deleteCurrentLabel() {
+            const result = await Swal.fire({
+                title: 'Hapus Permanen?',
+                text: "Menghapus List akan menghapus label ini permanen. Kontak di database utama tetap aman.",
+                icon: 'warning',
+                showCancelButton: true,
+                confirmButtonColor: '#d33',
+                cancelButtonColor: '#3085d6',
+                confirmButtonText: 'Ya, Hapus Semuanya!'
+            });
+
+            if(!result.isConfirmed) return;
+
+            try {
+                const res = await fetch(`${API}/wa/labels/${currentManageLabelId}`, {
+                    method: 'DELETE',
+                    headers: { Authorization: 'Bearer ' + token }
+                });
+
+                if (res.ok) {
+                    Swal.fire('Terhapus!', 'List berhasil dihapus.', 'success');
+                    manageListModal.hide();
+                    loadLabelsToTable(); // Refresh tabel utama
+                } else {
+                    Swal.fire('Gagal', 'Gagal menghapus list.', 'error');
+                }
+            } catch(e) { Swal.fire('Error', 'Error koneksi', 'error'); }
+        }
+
+        function filterMemberTable() {
+            const input = document.getElementById('searchMemberInput').value.toLowerCase();
+            const rows = document.querySelectorAll('.member-row');
+            
+            rows.forEach(row => {
+                const text = row.innerText.toLowerCase();
+                row.style.display = text.includes(input) ? '' : 'none';
+            });
+        }
+
+        // ---  TAB SWITCHING LOGIC ---
+        function switchTab(type) {
+            currentTab = type;
+            
+            // Update UI Tabs
+            const links = document.querySelectorAll('.nav-tabs .nav-link');
+            links.forEach(link => {
+                if(link.getAttribute('onclick').includes(type)) {
+                    link.classList.add('active');
+                } else {
+                    link.classList.remove('active');
+                }
+            });
+
+            // Load Data Sesuai Tab
+            if (type === 'label') {
+                loadLabelsToTable(); 
+            } else {
+                if(document.getElementById('accountSelect').value) {
+                    loadContacts(); 
+                } else {
+                    rawData = [];
+                    resetAndFilter();
+                }
+            }
+        }
+
+        function resetAndFilter() {
+            currentPage = 1; 
+            filterContacts();
+        }
+
+        // --- 4. FILTERING & PAGINATION LOGIC ---
+        function filterContacts() {
+            const search = document.getElementById('searchInput').value.toLowerCase();
+            
+            filteredData = rawData.filter(item => {
+                const matchType = item.type === currentTab;
+                const matchSearch = (item.name || '').toLowerCase().includes(search) || 
+                                    item.number.includes(search) || 
+                                    (item.pushname || '').toLowerCase().includes(search);
+                return matchType && matchSearch;
+            });
+
+            document.getElementById('totalCount').innerText = `Total: ${filteredData.length} Data`;
+            document.getElementById('checkAll').style.display = currentTab === 'label' ? 'none' : 'block';
+            document.getElementById('checkAll').checked = false;
+            
+            updateBulkBtn();
+            renderPagination();
+            renderTable();
+        }
+
+        function renderTable() {
+            const tbody = document.getElementById('contactTableBody');
+            
+            if (filteredData.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="5" class="text-center text-muted py-4">Tidak ada data ditemukan.</td></tr>';
+                return;
+            }
+
+            const startIndex = (currentPage - 1) * itemsPerPage;
+            const endIndex = startIndex + itemsPerPage;
+            const paginatedItems = filteredData.slice(startIndex, endIndex);
+
+            document.getElementById('pageIndicator').innerText = currentPage;
+
+            tbody.innerHTML = paginatedItems.map((c) => {
+                let badgeClass = 'bg-primary';
+                let typeLabel = 'User';
+                let iconClass = 'fa-user';
+                
+                if (c.type === 'group') {
+                    badgeClass = 'bg-info text-dark';
+                    typeLabel = 'Group WA';
+                    iconClass = 'fa-users';
+                } else if (c.type === 'label') {
+                    badgeClass = 'bg-warning text-dark';
+                    typeLabel = 'List / Label';
+                    iconClass = 'fa-tags';
+                }
+
+                const displayName = c.name || c.pushname || '<em class="text-muted">Tanpa Nama</em>'; 
+                
+                let actionButtons = '';
+                if (c.type === 'label') {
+                    actionButtons = `
+                    <button class="btn btn-outline-warning btn-sm action-btn me-1" onclick="editLabel('${c.number}', '${c.name}')" title="Ubah Nama List">
+                            <i class="fas fa-pencil-alt"></i>
+                        </button>
+                        <button class="btn btn-outline-primary btn-sm action-btn me-1" onclick="openManageList('${c.number}', '${c.name}')" title="Kelola Anggota">
+                            <i class="fas fa-users-cog"></i>
+                        </button>
+                        <button class="btn btn-outline-danger btn-sm action-btn" onclick="deleteLabel('${c.number}')" title="Hapus List">
+                            <i class="fas fa-trash"></i>
+                        </button>
+                    `;                    
+                } else {
+                    actionButtons = `
+                        <button class="btn btn-outline-success btn-sm action-btn me-1" onclick="sendMessage('${c.number}', '${document.getElementById('accountSelect').value}')" title="Chat">
+                            <i class="fas fa-comment"></i>
+                        </button>
+                        <button class="btn btn-outline-danger btn-sm action-btn" onclick="deleteContact('${c.number}')" title="Hapus">
+                            <i class="fas fa-trash"></i>
+                        </button>
+                    `;
+                }
+                
+                return `
+                    <tr>
+                        <td>
+                            ${c.type !== 'label' ? `<input type="checkbox" class="contact-chk form-check-input" value="${c.number}" onchange="updateBulkBtn()">` : '<i class="fas fa-hashtag text-muted"></i>'}
+                        </td>
+                        <td class="fw-bold text-truncate" style="max-width: 250px;">
+                            <i class="fas ${iconClass} me-2 text-secondary"></i> ${displayName}
+                        </td>
+                        <td class="text-muted small">${c.type === 'label' ? 'ID List: ' + c.number : c.number}</td>
+                        <td><span class="badge ${badgeClass}">${typeLabel}</span></td>
+                        <td class="text-end">
+                            ${actionButtons}
+                        </td>
+                    </tr>
+                `;
+            }).join('');
+        }
+
+        function renderPagination() {
+            const paginationEl = document.getElementById('paginationControls');
+            paginationEl.innerHTML = '';
+
+            const totalPages = Math.ceil(filteredData.length / itemsPerPage);
+            if (totalPages <= 1) return;
+
+            const prevDisabled = currentPage === 1 ? 'disabled' : '';
+            paginationEl.innerHTML += `
+                <li class="page-item ${prevDisabled}">
+                    <a class="page-link" onclick="changePage(${currentPage - 1})">Prev</a>
+                </li>
+            `;
+
+            let startPage = Math.max(1, currentPage - 1);
+            let endPage = Math.min(totalPages, currentPage + 1);
+
+            if (startPage > 1) paginationEl.innerHTML += `<li class="page-item"><a class="page-link" onclick="changePage(1)">1</a></li>`;
+            if (startPage > 2) paginationEl.innerHTML += `<li class="page-item disabled"><span class="page-link">...</span></li>`;
+
+            for (let i = startPage; i <= endPage; i++) {
+                const active = i === currentPage ? 'active' : '';
+                paginationEl.innerHTML += `
+                    <li class="page-item ${active}">
+                        <a class="page-link" onclick="changePage(${i})">${i}</a>
+                    </li>
+                `;
+            }
+
+            if (endPage < totalPages - 1) paginationEl.innerHTML += `<li class="page-item disabled"><span class="page-link">...</span></li>`;
+            if (endPage < totalPages) paginationEl.innerHTML += `<li class="page-item"><a class="page-link" onclick="changePage(${totalPages})">${totalPages}</a></li>`;
+
+            const nextDisabled = currentPage === totalPages ? 'disabled' : '';
+            paginationEl.innerHTML += `
+                <li class="page-item ${nextDisabled}">
+                    <a class="page-link" onclick="changePage(${currentPage + 1})">Next</a>
+                </li>
+            `;
+        }
+
+        function changePage(page) {
+            const totalPages = Math.ceil(filteredData.length / itemsPerPage);
+            if (page < 1 || page > totalPages) return;
+            currentPage = page;
+            renderTable();
+            renderPagination();
+        }
+
+        async function editLabel(id, currentName) {
+            const { value: newName } = await Swal.fire({
+                title: 'Ubah nama List',
+                input: 'text',
+                inputValue: currentName,
+                showCancelButton: true,
+                confirmButtonText: 'Simpan',
+                cancelButtonText: 'Batal',
+                inputValidator: (value) => {
+                    if (!value) {
+                        return 'Nama list tidak boleh kosong!'
+                    }
+                }
+            });
+            
+            if (!newName || newName === currentName) return;
+
+            try {
+                const res = await fetch(`${API}/wa/labels/${id}`, {
+                    method: 'PUT',
+                    headers: { 
+                        'Content-Type': 'application/json', 
+                        Authorization: 'Bearer ' + token 
+                    },
+                    body: JSON.stringify({ name: newName.trim() })
+                });
+
+                if (res.ok) {
+                    Swal.fire('Sukses', 'Nama list berhasil diubah!', 'success');
+                    loadLabelsToTable();
+                } else {
+                    Swal.fire('Gagal', 'Gagal mengubah nama list.', 'error');
+                }
+            } catch (e) {
+                Swal.fire('Error', 'Terjadi kesalahan koneksi.', 'error');
+            }
+        }
+        
+        // --- 5. ACTION FUNCTIONS ---
+        async function cleanupContacts() {
+            const result = await Swal.fire({
+                title: 'Hapus Kontak Tanpa Nama?',
+                text: "Yakin ingin menghapus semua kontak yang tidak memiliki nama?",
+                icon: 'warning',
+                showCancelButton: true,
+                confirmButtonColor: '#d33',
+                cancelButtonColor: '#3085d6',
+                confirmButtonText: 'Ya, Hapus!'
+            });
+
+            if(!result.isConfirmed) return;
+
+            try {
+                const res = await fetch(`${API}/wa/contacts/cleanup`, { method: 'POST', headers: { Authorization: 'Bearer ' + token } });
+                const data = await res.json();
+                Swal.fire('Selesai!', `Berhasil menghapus ${data.deleted} kontak.`, 'success');
+                loadContacts();
+            } catch(e) { Swal.fire('Error', 'Gagal cleanup', 'error'); }
+        }
+
+        function sendMessage(number, accountId) {
+            localStorage.setItem('direct_chat_number', number);
+            localStorage.setItem('direct_chat_account', accountId);
+            window.location.href = 'inbox.html';
+        }
+
+        async function deleteContact(number) {
+            const result = await Swal.fire({
+                title: 'Hapus kontak ini?',
+                text: "Data kontak akan dihapus dari daftar.",
+                icon: 'question',
+                showCancelButton: true,
+                confirmButtonColor: '#d33',
+                confirmButtonText: 'Hapus'
+            });
+
+            if(!result.isConfirmed) return;
+            Swal.fire('Info', 'Fitur delete per item belum tersedia di API Backend. Gunakan Cleanup untuk menghapus massal.', 'info');
+        }
+
+        // --- 6. CHECKBOX & BULK ACTIONS ---
+        function toggleAll(source) {
+            const checkboxes = document.querySelectorAll('.contact-chk');
+            checkboxes.forEach(cb => cb.checked = source.checked);
+            updateBulkBtn();
+        }
+
+        function updateBulkBtn() {
+            const count = document.querySelectorAll('.contact-chk:checked').length;
+            const btn = document.getElementById('btnBulkGroup');
+            btn.disabled = count === 0;
+            btn.innerHTML = `<i class="fas fa-folder-plus"></i> Add to List (${count})`;
+        }
+
+        async function loadLabels() {
+            const res = await fetch(`${API}/wa/labels`, { headers: { Authorization: 'Bearer ' + token } });
+            const labels = await res.json();
+            const select = document.getElementById('labelSelect');
+            select.innerHTML = labels.map(l => `<option value="${l.id}">${l.name}</option>`).join('');
+            if(labels.length === 0) select.innerHTML = '<option value="">Belum ada list</option>';
+        }
+
+        async function createLabel() {
+            const { value: name } = await Swal.fire({
+                title: 'Buat List Baru',
+                input: 'text',
+                inputLabel: 'Nama List',
+                inputPlaceholder: 'Contoh: Pelanggan VIP',
+                showCancelButton: true,
+                inputValidator: (value) => {
+                    if (!value) {
+                        return 'Nama list tidak boleh kosong!'
+                    }
+                }
+            });
+
+            if(!name) return;
+
+            await fetch(`${API}/wa/labels`, { 
+                method: 'POST', 
+                headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
+                body: JSON.stringify({ name }) 
+            });
+            loadLabels();
+            Swal.fire('Sukses', 'List berhasil dibuat', 'success');
+        }
+
+        function openGroupModal() {
+            loadLabels();
+            groupModal.show();
+        }
+
+        async function saveToGroup() {
+            const labelId = document.getElementById('labelSelect').value;
+            if(!labelId) return Swal.fire('Perhatian', 'Pilih list tujuan terlebih dahulu', 'warning');
+
+            const checkboxes = document.querySelectorAll('.contact-chk:checked');
+            const numbers = Array.from(checkboxes).map(cb => cb.value);
+
+            const res = await fetch(`${API}/wa/labels/${labelId}/add`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
+                body: JSON.stringify({ numbers })
+            });
+            
+            if(res.ok) {
+                Swal.fire('Berhasil', 'Kontak berhasil ditambahkan ke list!', 'success');
+                groupModal.hide();
+                document.querySelectorAll('.contact-chk').forEach(cb => cb.checked = false);
+                updateBulkBtn();
+            } else {
+                Swal.fire('Gagal', 'Gagal menambahkan kontak ke list', 'error');
+            }
+        }
+    </script>
+</body>
+</html>
