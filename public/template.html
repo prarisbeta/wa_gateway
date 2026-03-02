@@ -1,0 +1,402 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Template Pesan - WhatsApp Gateway</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        body { background-color: #f8f9fa; overflow-x: hidden; }
+        #sidebar-wrapper { min-height: 100vh; margin-left: -15rem; transition: margin .25s ease-out; background: #fff; border-right: 1px solid #dee2e6; }
+        #sidebar-wrapper .sidebar-heading { padding: 1.2rem; font-size: 1.2rem; font-weight: bold; color: #00a884; border-bottom: 1px solid #dee2e6; }
+        #sidebar-wrapper .list-group-item { border: none; padding: 1rem 1.2rem; }
+        #page-content-wrapper { min-width: 100vw; }
+        body.sb-sidenav-toggled #sidebar-wrapper { margin-left: 0; }
+        @media (min-width: 768px) {
+            #sidebar-wrapper { margin-left: 0; }
+            #page-content-wrapper { min-width: 0; width: 100%; }
+            body.sb-sidenav-toggled #sidebar-wrapper { margin-left: -15rem; }
+        }
+        .card-custom { border: none; box-shadow: 0 0.125rem 0.25rem rgba(0, 0, 0, 0.075); border-radius: 10px; }
+        .message-preview-table { white-space: pre-wrap; font-size: 0.85rem; background: #f1f3f4; padding: 10px; border-radius: 8px; max-height: 80px; overflow-y: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical;}
+        
+        /* DESAIN WHATSAPP PREVIEW */
+        .wa-bg { background-color: #efeae2; background-image: url('https://user-images.githubusercontent.com/15075759/28719144-86dc0f70-73b1-11e7-911d-60d70fcded21.png'); border-radius: 8px; height: 500px; position: relative; overflow-y: auto; padding: 15px; display: flex; flex-direction: column; }
+        .wa-bubble { background-color: #d9fdd3; padding: 6px 8px 8px 10px; border-radius: 8px; border-top-right-radius: 0; max-width: 90%; align-self: flex-end; box-shadow: 0 1px 1px rgba(0,0,0,0.1); font-size: 0.9rem; color: #111b21; position: relative; margin-bottom: 10px; word-wrap: break-word;}
+        .wa-bubble::before { content: ""; position: absolute; top: 0; right: -8px; width: 0; height: 0; border-top: 0px solid transparent; border-left: 10px solid #d9fdd3; border-bottom: 10px solid transparent; }
+        .wa-time { font-size: 0.65rem; color: #667781; float: right; margin-top: 2px; margin-left: 10px; }
+        .wa-status { font-size: 0.7rem; color: #53bdeb; margin-left: 3px; }
+        
+        .wa-header-text { font-weight: bold; font-size: 0.95rem; margin-bottom: 5px; display: block; }
+        .wa-footer { font-size: 0.75rem; color: #667781; margin-top: 5px; display: block; }
+        
+        /* MEDIA PLACEHOLDERS */
+        .wa-media-img { width: 100%; border-radius: 6px; margin-bottom: 6px; max-height: 180px; object-fit: cover; background: #ccc; }
+        .wa-media-video { width: 100%; border-radius: 6px; margin-bottom: 6px; height: 140px; background: #000; display: flex; align-items: center; justify-content: center; color: white; opacity: 0.8;}
+        .wa-media-doc { width: 100%; border-radius: 6px; margin-bottom: 6px; background: #e2e8f0; padding: 12px; display: flex; align-items: center; }
+        
+        /* TOGGLE SWITCHES */
+        .form-switch .form-check-input { width: 2.5em; height: 1.25em; cursor: pointer;}
+        .section-box { border: 1px solid #e9ecef; border-radius: 8px; padding: 15px; background: #fdfdfd; margin-bottom: 15px; }
+    </style>
+</head>
+<body>
+    <div class="d-flex" id="wrapper">
+        <div id="sidebar-wrapper">
+            <div class="sidebar-heading"><img src="img/logo-sebar-pesan.png" width="200" title="logo sebarpesan" /></div>
+            <div class="list-group list-group-flush"><div class="text-center p-3">Loading...</div></div>
+        </div>
+
+        <div id="page-content-wrapper">
+            <nav class="navbar navbar-expand-lg navbar-light bg-white border-bottom px-3">
+                <button class="btn btn-sm btn-outline-secondary" id="menu-toggle"><i class="fas fa-bars"></i></button>
+                <div class="ms-auto fw-bold text-secondary">
+                    <i class="fas fa-user-circle me-1"></i> <span id="userNameDisplay">User</span>
+                </div>
+            </nav>
+
+            <div class="container-fluid px-4 py-4">
+                <div class="d-flex justify-content-between align-items-center mb-4">
+                    <h3 class="mb-0"><i class="fas fa-file-alt text-primary me-2"></i> Template Pesan</h3>
+                    <button class="btn btn-success fw-bold" onclick="openModal()"><i class="fas fa-plus"></i> Tambah Template</button>
+                </div>
+
+                <div class="card card-custom">
+                    <div class="card-body p-0">
+                        <div class="table-responsive">
+                            <table class="table table-hover align-middle mb-0">
+                                <thead class="table-light">
+                                    <tr>
+                                        <th class="ps-4" width="20%">Nama Template</th>
+                                        <th width="15%">Tipe Header</th>
+                                        <th width="45%">Isi Pesan</th>
+                                        <th class="text-center pe-4" width="20%">Aksi</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="templateTable">
+                                    <tr><td colspan="4" class="text-center py-4 text-muted">Memuat data...</td></tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal fade" id="templateModal" tabindex="-1">
+        <div class="modal-dialog modal-xl modal-dialog-scrollable">
+            <div class="modal-content">
+                <div class="modal-header bg-light">
+                    <h5 class="modal-title fw-bold" id="modalTitle">Tambah Template</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <input type="hidden" id="templateId">
+                    
+                    <div class="row g-4">
+                        <div class="col-md-7">
+                            <div class="mb-3">
+                                <label class="form-label fw-bold small">Nama Template</label>
+                                <input type="text" id="templateName" class="form-control" placeholder="Contoh: Promo Diskon Spesial">
+                            </div>
+
+                            <div class="section-box">
+                                <div class="form-check form-switch mb-2">
+                                    <input class="form-check-input" type="checkbox" id="useHeader" onchange="toggleHeader()">
+                                    <label class="form-check-label fw-bold text-primary ms-2" for="useHeader">Gunakan Header</label>
+                                </div>
+                                <div id="headerConfig" style="display: none; margin-top: 15px;">
+                                    <label class="form-label small fw-bold text-muted mb-2">Pilih Tipe Media:</label>
+                                    <div class="d-flex gap-3 mb-3">
+                                        <div class="form-check">
+                                            <input class="form-check-input" type="radio" name="headerType" id="typeText" value="text" checked onchange="changeHeaderType()">
+                                            <label class="form-check-label small" for="typeText"><i class="fas fa-font text-secondary"></i> Teks</label>
+                                        </div>
+                                        <div class="form-check">
+                                            <input class="form-check-input" type="radio" name="headerType" id="typeImage" value="image" onchange="changeHeaderType()">
+                                            <label class="form-check-label small" for="typeImage"><i class="fas fa-image text-success"></i> Gambar</label>
+                                        </div>
+                                        <div class="form-check">
+                                            <input class="form-check-input" type="radio" name="headerType" id="typeVideo" value="video" onchange="changeHeaderType()">
+                                            <label class="form-check-label small" for="typeVideo"><i class="fas fa-video text-danger"></i> Video</label>
+                                        </div>
+                                        <div class="form-check">
+                                            <input class="form-check-input" type="radio" name="headerType" id="typeDoc" value="document" onchange="changeHeaderType()">
+                                            <label class="form-check-label small" for="typeDoc"><i class="fas fa-file-pdf text-warning"></i> Dokumen</label>
+                                        </div>
+                                    </div>
+                                    <input type="text" id="templateHeader" class="form-control" placeholder="Ketik teks judul (Tercetak tebal)...">
+                                </div>
+                            </div>
+
+                            <div class="section-box border-success">
+                                <label class="form-label fw-bold small text-success">Isi Pesan Utama <span class="text-danger">*</span></label>
+                                <textarea id="templateMessage" class="form-control" rows="6" placeholder="Halo [nama], ada promo menarik nih..."></textarea>
+                                <div class="form-text small mt-2 text-muted">Variabel: <span class="badge bg-secondary">[nama]</span> | Format: *Tebal*, _Miring_, ~Coret~</div>
+                            </div>
+
+                            <div class="section-box">
+                                <div class="form-check form-switch mb-2">
+                                    <input class="form-check-input" type="checkbox" id="useFooter" onchange="toggleFooter()">
+                                    <label class="form-check-label fw-bold text-secondary ms-2" for="useFooter">Gunakan Footer</label>
+                                </div>
+                                <div id="footerConfig" style="display: none; margin-top: 10px;">
+                                    <input type="text" id="templateFooter" class="form-control" placeholder="Ketik catatan kaki (Tercetak kecil pudar)...">
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="col-md-5">
+                            <div class="card border-0 shadow-sm sticky-top" style="top: 20px;">
+                                <div class="card-header bg-white fw-bold border-bottom-0"><i class="fas fa-mobile-alt me-1 text-secondary"></i> Live Preview</div>
+                                <div class="card-body pt-0">
+                                    <div class="wa-bg border">
+                                        <div class="text-center mb-3">
+                                            <span class="badge bg-white text-muted shadow-sm" style="font-size: 0.65rem;">HARI INI</span>
+                                        </div>
+                                        
+                                        <div class="wa-bubble" id="chatBubble">
+                                            <div id="previewHeaderArea"></div>
+                                            
+                                            <span id="previewText">Mulai ketik pesan Anda...</span>
+                                            
+                                            <span id="previewFooter" class="wa-footer" style="display:none;"></span>
+                                            
+                                            <div class="wa-time" style="display: inline-block; float: right; margin-left:10px;">
+                                                <span id="previewTime">10:00</span>
+                                                <i class="fas fa-check-double wa-status"></i>
+                                            </div>
+                                            <div style="clear:both;"></div> 
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                </div>
+                <div class="modal-footer border-0 bg-light">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Batal</button>
+                    <button type="button" class="btn btn-success fw-bold px-4" onclick="saveTemplate()"><i class="fas fa-save me-1"></i> Simpan Template</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>    
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    <script src="js/sidebar.js"></script>
+    <script>
+        document.getElementById("menu-toggle").addEventListener("click", e => { e.preventDefault(); document.body.classList.toggle("sb-sidenav-toggled"); });
+        document.getElementById('userNameDisplay').innerText = localStorage.getItem('username') || 'Admin';
+
+        const API = '/api/templates';
+        const token = localStorage.getItem('token');
+        if(!token) window.location.href = 'login.html';
+        const myModal = new bootstrap.Modal(document.getElementById('templateModal'));
+
+        // TOGGLE TAMPILAN
+        function toggleHeader() {
+            const isChecked = document.getElementById('useHeader').checked;
+            document.getElementById('headerConfig').style.display = isChecked ? 'block' : 'none';
+            if(!isChecked) document.getElementById('templateHeader').value = '';
+            renderPreview();
+        }
+
+        function toggleFooter() {
+            const isChecked = document.getElementById('useFooter').checked;
+            document.getElementById('footerConfig').style.display = isChecked ? 'block' : 'none';
+            if(!isChecked) document.getElementById('templateFooter').value = '';
+            renderPreview();
+        }
+
+        function changeHeaderType() {
+            const type = document.querySelector('input[name="headerType"]:checked').value;
+            const inputHeader = document.getElementById('templateHeader');
+            
+            if(type === 'text') inputHeader.placeholder = "Ketik teks judul (Tercetak tebal)...";
+            else inputHeader.placeholder = "Masukkan URL Link (Gambar/Video/Dokumen)...";
+            renderPreview();
+        }
+
+        // FUNGSI UPDATE PREVIEW
+        function renderPreview() {
+            const useHeader = document.getElementById('useHeader').checked;
+            const headerType = document.querySelector('input[name="headerType"]:checked').value;
+            const headerVal = document.getElementById('templateHeader').value;
+            const textVal = document.getElementById('templateMessage').value;
+            const useFooter = document.getElementById('useFooter').checked;
+            const footerVal = document.getElementById('templateFooter').value;
+
+            // 1. RENDER HEADER (MEDIA / TEXT)
+            const headerArea = document.getElementById('previewHeaderArea');
+            headerArea.innerHTML = '';
+            
+            if (useHeader) {
+                if (headerType === 'text') {
+                    if (headerVal) headerArea.innerHTML = `<span class="wa-header-text">${escapeHtml(headerVal)}</span>`;
+                } else if (headerType === 'image') {
+                    const imgSrc = headerVal || 'https://via.placeholder.com/300x150/d1d1d1/999999?text=Preview+Gambar';
+                    headerArea.innerHTML = `<img src="${imgSrc}" class="wa-media-img" onerror="this.src='https://via.placeholder.com/300x150/ffcccc/ff0000?text=Invalid+Image+URL'">`;
+                } else if (headerType === 'video') {
+                    headerArea.innerHTML = `<div class="wa-media-video"><i class="fas fa-play-circle fa-3x"></i></div>`;
+                } else if (headerType === 'document') {
+                    headerArea.innerHTML = `<div class="wa-media-doc"><i class="fas fa-file-pdf fa-2x text-danger me-2"></i><div><b>Dokumen Lampiran</b><br><small class="text-muted text-uppercase">PDF • 1.2 MB</small></div></div>`;
+                }
+            }
+
+            // 2. RENDER MESSAGE
+            let text = textVal;
+            if (!text.trim() && !useHeader && !useFooter) {
+                document.getElementById('previewText').innerHTML = 'Mulai ketik pesan Anda...';
+            } else {
+                text = text.replace(/\*(.*?)\*/g, '<b>$1</b>');
+                text = text.replace(/_(.*?)_/g, '<i>$1</i>');
+                text = text.replace(/~(.*?)~/g, '<s>$1</s>');
+                text = text.replace(/\n/g, '<br>');
+                text = text.replace(/\[nama\]/gi, '<span style="color:#0275d8; font-weight:bold;">Budi (Contoh)</span>');
+                document.getElementById('previewText').innerHTML = text;
+            }
+
+            // 3. RENDER FOOTER
+            const prevFooter = document.getElementById('previewFooter');
+            if(useFooter && footerVal.trim()) {
+                prevFooter.innerText = footerVal;
+                prevFooter.style.display = 'block';
+            } else {
+                prevFooter.style.display = 'none';
+            }
+
+            // Set Time
+            const now = new Date();
+            document.getElementById('previewTime').innerText = now.getHours().toString().padStart(2, '0') + ':' + now.getMinutes().toString().padStart(2, '0');
+        }
+
+        // EVENT LISTENER
+        ['templateHeader', 'templateMessage', 'templateFooter'].forEach(id => {
+            document.getElementById(id).addEventListener('input', renderPreview);
+        });
+
+        // LOAD DATA TEMPLATE
+        async function loadTemplates() {
+            try {
+                const res = await fetch(API, { headers: { Authorization: `Bearer ${token}` } });
+                const data = await res.json();
+                const tbody = document.getElementById('templateTable');
+                
+                if (data.length === 0) {
+                    tbody.innerHTML = '<tr><td colspan="4" class="text-center py-4 text-muted">Belum ada template yang dibuat.</td></tr>'; return;
+                }
+
+                tbody.innerHTML = data.map(t => {
+                    // Badge tipe media
+                    let mediaIcon = '<i class="fas fa-minus text-muted"></i>';
+                    if(t.header_type === 'text') mediaIcon = '<span class="badge bg-secondary"><i class="fas fa-font"></i> Text</span>';
+                    else if(t.header_type === 'image') mediaIcon = '<span class="badge bg-success"><i class="fas fa-image"></i> Image</span>';
+                    else if(t.header_type === 'video') mediaIcon = '<span class="badge bg-danger"><i class="fas fa-video"></i> Video</span>';
+                    else if(t.header_type === 'document') mediaIcon = '<span class="badge bg-warning text-dark"><i class="fas fa-file-pdf"></i> Doc</span>';
+
+                    let previewBody = '';
+                    if(t.header_type === 'text' && t.header) previewBody += `<b>${escapeHtml(t.header)}</b><br>`;
+                    previewBody += escapeHtml(t.message);
+                    if(t.footer) previewBody += `<br><small class="text-muted">${escapeHtml(t.footer)}</small>`;
+
+                    return `
+                    <tr>
+                        <td class="ps-4 fw-bold text-dark">${escapeHtml(t.name)}</td>
+                        <td>${mediaIcon}</td>
+                        <td><div class="message-preview-table">${previewBody}</div></td>
+                        <td class="text-center pe-4">
+                            <button class="btn btn-sm btn-outline-primary me-1" onclick="openModal(${t.id}, '${escapeHtmlForAttr(t.name)}', '${t.header_type}', '${escapeHtmlForAttr(t.header || '')}', '${escapeHtmlForAttr(t.message)}', '${escapeHtmlForAttr(t.footer || '')}')"><i class="fas fa-edit"></i></button>
+                            <button class="btn btn-sm btn-danger" onclick="deleteTemplate(${t.id})"><i class="fas fa-trash"></i></button>
+                        </td>
+                    </tr>
+                    `;
+                }).join('');
+            } catch (err) { console.error(err); }
+        }
+
+        // BUKA MODAL
+        function openModal(id = '', name = '', headerType = 'none', header = '', message = '', footer = '') {
+            document.getElementById('templateId').value = id;
+            document.getElementById('templateName').value = name;
+            
+            // Set Header
+            const useHeader = headerType !== 'none';
+            document.getElementById('useHeader').checked = useHeader;
+            if(useHeader) {
+                document.querySelector(`input[name="headerType"][value="${headerType}"]`).checked = true;
+            } else {
+                document.querySelector(`input[name="headerType"][value="text"]`).checked = true; // reset
+            }
+            document.getElementById('templateHeader').value = header;
+            
+            // Set Body & Footer
+            document.getElementById('templateMessage').value = message.replace(/\\n/g, '\n');
+            
+            const useFooter = footer !== '' && footer !== null;
+            document.getElementById('useFooter').checked = useFooter;
+            document.getElementById('templateFooter').value = footer;
+            
+            document.getElementById('modalTitle').innerText = id ? 'Edit Template' : 'Tambah Template';
+            
+            toggleHeader();
+            toggleFooter();
+            changeHeaderType();
+            myModal.show();
+        }
+
+        // SIMPAN (CREATE / UPDATE)
+        async function saveTemplate() {
+            const id = document.getElementById('templateId').value;
+            const useHeader = document.getElementById('useHeader').checked;
+            const useFooter = document.getElementById('useFooter').checked;
+            
+            const payload = {
+                name: document.getElementById('templateName').value,
+                header_type: useHeader ? document.querySelector('input[name="headerType"]:checked').value : 'none',
+                header: useHeader ? document.getElementById('templateHeader').value : null,
+                message: document.getElementById('templateMessage').value,
+                footer: useFooter ? document.getElementById('templateFooter').value : null
+            };
+
+            if(!payload.name || !payload.message) return Swal.fire('Perhatian', 'Nama dan Isi Pesan utama wajib diisi!', 'warning');
+
+            const url = id ? `${API}/${id}` : API;
+            const method = id ? 'PUT' : 'POST';
+
+            try {
+                const res = await fetch(url, {
+                    method: method,
+                    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+                    body: JSON.stringify(payload)
+                });
+
+                if (res.ok) {
+                    myModal.hide();
+                    Swal.fire({ toast: true, position: 'top-end', icon: 'success', title: 'Berhasil disimpan', showConfirmButton: false, timer: 2000 });
+                    loadTemplates();
+                }
+            } catch (err) { Swal.fire('Error', 'Terjadi kesalahan sistem', 'error'); }
+        }
+
+        // HAPUS
+        async function deleteTemplate(id) {
+            if (confirm('Yakin ingin menghapus template ini?')) {
+                try {
+                    const res = await fetch(`${API}/${id}`, { method: 'DELETE', headers: { Authorization: `Bearer ${token}` } });
+                    if (res.ok) loadTemplates();
+                } catch (err) { console.error(err); }
+            }
+        }
+
+        // Utilities
+        function escapeHtml(str) { return str ? str.replace(/</g, "&lt;").replace(/>/g, "&gt;") : ''; }
+        function escapeHtmlForAttr(str) { return str ? str.replace(/'/g, "\\'").replace(/"/g, "&quot;").replace(/\n/g, "\\n").replace(/\r/g, "") : ''; }
+
+        loadTemplates();
+    </script>
+</body>
+</html>

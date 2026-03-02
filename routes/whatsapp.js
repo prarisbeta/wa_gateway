@@ -742,57 +742,47 @@ router.post('/send/:accountId', auth, async (req, res) => {
     const sessionName = getSessionName(ownerId, accountId);
     const client = clients[sessionName];
 
-    if (!client) return res.status(400).json({ message: 'WhatsApp belum READY. Silakan Scan QR ulang.' });
+    if (!client) return res.status(400).json({ message: 'WhatsApp belum READY' });
 
-    const hasCredit = await deductCredit(ownerId, 1);
-    if (!hasCredit) return res.status(402).json({ message: 'Saldo habis' });
+    // Cek Paket User
+    let packageId = 1;
+    try {
+        const [userRows] = await db.promise().query('SELECT package_id FROM users WHERE id = ?', [ownerId]);
+        if (userRows.length > 0) packageId = userRows[0].package_id;
+    } catch (e) {}
 
     try {
-        // Sanitasi Nomor (Hanya angka)
         let cleanNumber = number.replace(/\D/g, '');
         let jid = cleanNumber;
 
-        // Logika Suffix & Validasi
         if (!number.includes('@')) {
-            // Jika nomor Indonesia dimulai dengan 08..., ganti ke 628...
-            if (cleanNumber.startsWith('08')) {
-                cleanNumber = '62' + cleanNumber.substring(1);
-            }
-
+            if (cleanNumber.startsWith('08')) cleanNumber = '62' + cleanNumber.substring(1);
             if (cleanNumber.length > 15) {
-                jid = `${cleanNumber}@g.us`; // Grup
+                jid = `${cleanNumber}@g.us`; 
             } else {
-                jid = `${cleanNumber}@c.us`; // Personal
-                
-                // FIX UTAMA ERROR "t": Cek apakah nomor terdaftar
+                jid = `${cleanNumber}@c.us`; 
                 const isRegistered = await client.isRegisteredUser(jid);
-                if (!isRegistered) throw new Error('Nomor tidak terdaftar di WhatsApp');
+                if (!isRegistered) throw new Error('Nomor tidak terdaftar');
             }
         } else {
-            jid = number; // Jika user sudah kirim format lengkap (xxxx@c.us)
+            jid = number;
         }
 
-        await client.sendMessage(jid, message);
+        // --- WATERMARK UNTUK FREE TIER ---
+        let finalMessage = message;
+        if (packageId === 1) {
+            finalMessage += "\n\n_~ dikirim via *SebarPesan*_";
+        }
+
+        await client.sendMessage(jid, finalMessage);
         
         db.query(`INSERT INTO whatsapp_logs (user_id, account_id, recipient_number, message, status, direction) VALUES (?, ?, ?, ?, 'success', 'outbound')`, 
-            [ownerId, accountId, jid, message]);
-
-        // Update Credit UI
-        db.query('SELECT credits FROM users WHERE id = ?', [ownerId], (err, rows) => {
-            if(rows.length) req.app.get('io').emit('wa:credit-update', { userId: ownerId, credits: rows[0].credits });
-        });
+            [ownerId, accountId, jid, finalMessage]);
 
         res.json({ success: true, to: jid });
-
     } catch (e) {
-        db.query('UPDATE users SET credits = credits + 1 WHERE id = ?', [ownerId]); // Refund
         console.error("Gagal kirim:", e.message);
-        
-        let msg = 'Gagal kirim';
-        if (e.message === 't') msg = 'Error format nomor (pastikan gunakan 628...)';
-        else msg = e.message;
-
-        res.status(500).json({ message: msg, error: e.message });
+        res.status(500).json({ message: e.message === 't' ? 'Format nomor salah' : 'Gagal kirim', error: e.message });
     }
 });
 
@@ -808,15 +798,20 @@ router.post('/send-media/:accountId', auth, upload.single('file'), async (req, r
     if (!client) return res.status(400).json({ message: 'WhatsApp belum siap' });
     if (!req.file) return res.status(400).json({ message: 'File tidak ditemukan' });
 
+    // Cek Paket User
+    let packageId = 1;
+    try {
+        const [userRows] = await db.promise().query('SELECT package_id FROM users WHERE id = ?', [ownerId]);
+        if (userRows.length > 0) packageId = userRows[0].package_id;
+    } catch (e) {}
+
     try {
         let cleanNumber = number.replace(/\D/g, '');
         if (cleanNumber.startsWith('08')) cleanNumber = '62' + cleanNumber.substring(1);
-        
         let jid = number.includes('@') ? number : (cleanNumber.length > 15 ? `${cleanNumber}@g.us` : `${cleanNumber}@c.us`);
 
         const fileName = Date.now() + '-' + req.file.originalname;
         const uploadDir = path.join(__dirname, '../public/uploads');
-        // Pastikan folder ada
         if (!fs.existsSync(uploadDir)) fs.mkdirSync(uploadDir, { recursive: true });
         
         const uploadPath = path.join(uploadDir, fileName);
@@ -824,23 +819,21 @@ router.post('/send-media/:accountId', auth, upload.single('file'), async (req, r
 
         fs.writeFileSync(uploadPath, req.file.buffer);
 
-        const media = new MessageMedia(
-            req.file.mimetype,
-            req.file.buffer.toString('base64'),
-            req.file.originalname
-        );
+        const media = new MessageMedia(req.file.mimetype, req.file.buffer.toString('base64'), req.file.originalname);
 
-        await client.sendMessage(jid, media, { caption });
+        // --- WATERMARK PADA CAPTION MEDIA UNTUK FREE TIER ---
+        let finalCaption = caption || '';
+        if (packageId === 1) {
+            finalCaption += (finalCaption ? "\n\n" : "") + "_~ dikirim via *SebarPesan*_";
+        }
 
-        db.query(
-            `INSERT INTO whatsapp_logs (user_id, account_id, platform, recipient_number, message, file_path, status, direction, is_read) 
-             VALUES (?, ?, 'whatsapp', ?, ?, ?, 'success', 'outbound', 1)`,
-            [ownerId, accountId, jid, caption || '', dbPath]
-        );
+        await client.sendMessage(jid, media, { caption: finalCaption });
+
+        db.query(`INSERT INTO whatsapp_logs (user_id, account_id, platform, recipient_number, message, file_path, status, direction, is_read) VALUES (?, ?, 'whatsapp', ?, ?, ?, 'success', 'outbound', 1)`,
+            [ownerId, accountId, jid, finalCaption, dbPath]);
 
         res.json({ message: 'File berhasil dikirim', path: dbPath });
     } catch (err) {
-        console.error(err);
         res.status(500).json({ message: 'Gagal kirim file', error: err.message });
     }
 });
@@ -848,38 +841,44 @@ router.post('/send-media/:accountId', auth, upload.single('file'), async (req, r
 // ==========================================
 // 2. ROUTE: SIMPAN JADWAL BARU
 // ==========================================
-router.post('/blast/schedule', auth, async (req, res) => {    
-    // Gunakan try-catch untuk menangani error async
+router.post('/blast/schedule', auth, upload.single('media'), async (req, res) => {    
     try {
         const ownerId = await getStoreId(req.userId);         
-        const { accountId, numbers, message, scheduleTime, delay } = req.body;
+        const { accountId, message, scheduleTime } = req.body;
+        
+        // Parse numbers karena dari FormData dikirim sebagai String JSON
+        let numbers = [];
+        try { numbers = JSON.parse(req.body.numbers); } catch(e) {}
 
-        // 1. Validasi Input
-        if(!accountId || !numbers || !message || !scheduleTime) {
-            return res.status(400).json({ message: 'Data tidak lengkap (Akun, Nomor, Pesan, Waktu)' });
+        if(!accountId || !numbers.length || !scheduleTime) {
+            return res.status(400).json({ message: 'Data tidak lengkap (Akun, Nomor, Waktu)' });
         }
-        const finalDelay = delay || 10000;
-        // 2. Query Insert (Langsung simpan ke DB, JANGAN cek koneksi WA disini)
+
+        // Penanganan Lampiran File (Attachment)
+        let attachmentPath = null;
+        if (req.file) {
+            const safeName = req.file.originalname.replace(/[^a-zA-Z0-9.]/g, '_');
+            const fileName = `${Date.now()}-blast-${safeName}`;
+            const uploadDir = path.join(__dirname, '../public/uploads');
+            
+            if (!fs.existsSync(uploadDir)) fs.mkdirSync(uploadDir, { recursive: true });
+            fs.writeFileSync(path.join(uploadDir, fileName), req.file.buffer);
+            attachmentPath = `/uploads/${fileName}`;
+        }
+
+        // Query Insert ke DB
         const query = `
             INSERT INTO whatsapp_scheduled_blasts 
-            (user_id, account_id, numbers, message, schedule_time, status, attachment, delay)
-            VALUES (?, ?, ?, ?, ?, 'pending', NULL, ?)
+            (user_id, account_id, numbers, message, schedule_time, status, attachment)
+            VALUES (?, ?, ?, ?, ?, 'pending', ?)
         `;
 
-        // 3. Konversi Array Numbers ke JSON String agar muat di kolom TEXT/LONGTEXT
-        const numbersJson = JSON.stringify(numbers);
-
-        db.query(query, [ownerId, accountId, numbersJson, message, scheduleTime, finalDelay], (err, result) => {
+        db.query(query, [ownerId, accountId, JSON.stringify(numbers), message || '', scheduleTime, attachmentPath], (err, result) => {
             if(err) {
                 console.error("Gagal simpan jadwal:", err);
-                return res.status(500).json({ message: 'Gagal menyimpan ke database', error: err.message });
+                return res.status(500).json({ message: 'Gagal menyimpan ke database' });
             }
-            
-            res.json({ 
-                success: true, 
-                message: 'Jadwal berhasil disimpan', 
-                id: result.insertId 
-            });
+            res.json({ success: true, message: 'Jadwal berhasil disimpan', id: result.insertId });
         });
     } catch (error) {
         console.error("Error route schedule:", error);
@@ -939,12 +938,16 @@ router.get('/blast/report/:id', auth, async (req, res) => {
     });
 });
 
-// 4. BLAST (FIXED)
-router.post('/blast/:accountId', auth, async (req, res) => {
+// 4. BLAST (INSTAN) DENGAN SMART DELAY PACKAGE
+router.post('/blast/:accountId', auth, upload.single('media'), async (req, res) => {
     const { accountId } = req.params;
-    const { numbers, message, delay = 5000 } = req.body;
-    
+    const message = req.body.message || '';
     const ownerId = await getStoreId(req.userId);
+    
+    // Parse numbers dari FormData
+    let numbers = [];
+    try { numbers = JSON.parse(req.body.numbers); } catch(e) {}
+
     const sessionName = getSessionName(ownerId, accountId);
     const client = clients[sessionName];
 
@@ -954,36 +957,74 @@ router.post('/blast/:accountId', auth, async (req, res) => {
     const hasCredit = await deductCredit(ownerId, totalCost);
     if (!hasCredit) return res.status(402).json({ message: 'Saldo tidak cukup!' });
 
+    // Cek Package ID untuk Watermark & Smart Delay
+    let packageId = 1; 
+    try {
+        const [userRows] = await db.promise().query('SELECT package_id FROM users WHERE id = ?', [ownerId]);
+        if (userRows.length > 0) packageId = userRows[0].package_id;
+    } catch (e) {}
+
+    // Penanganan Upload File Media
+    let mediaObj = null;
+    let dbMediaPath = null;
+    if (req.file) {
+        const safeName = req.file.originalname.replace(/[^a-zA-Z0-9.]/g, '_');
+        const fileName = `${Date.now()}-blast-${safeName}`;
+        const uploadDir = path.join(__dirname, '../public/uploads');
+        if (!fs.existsSync(uploadDir)) fs.mkdirSync(uploadDir, { recursive: true });
+        
+        fs.writeFileSync(path.join(uploadDir, fileName), req.file.buffer);
+        dbMediaPath = `/uploads/${fileName}`;
+        mediaObj = new MessageMedia(req.file.mimetype, req.file.buffer.toString('base64'), req.file.originalname);
+    }
+
     res.json({ message: 'Blast dimulai', total: numbers.length });
 
     const io = req.app.get('io');
-    let processed = 0;
-    let successCount = 0;
-    let failedCount = 0;
+    let processed = 0, successCount = 0, failedCount = 0;
 
-    for (const number of numbers) {
-        let cleanNumber = number.replace(/\D/g, '');
+    for (let i = 0; i < numbers.length; i++) {
+        let cleanNumber = numbers[i].replace(/\D/g, '');
         if (cleanNumber.startsWith('08')) cleanNumber = '62' + cleanNumber.substring(1);
-        
         const jid = cleanNumber.includes('@') ? cleanNumber : `${cleanNumber}@c.us`;
 
+        // Logika Replace [nama] & Watermark
+        let finalMessage = message;
+        if (finalMessage && finalMessage.match(/\[nama\]/gi)) {
+            const [contactRows] = await db.promise().query("SELECT name, pushname FROM whatsapp_contacts WHERE number = ? AND user_id = ? LIMIT 1", [cleanNumber, ownerId]);
+            let contactName = contactRows.length > 0 && contactRows[0].name !== 'Tanpa Nama' ? contactRows[0].name : (contactRows[0]?.pushname || "Kak");
+            finalMessage = finalMessage.replace(/\[nama\]/gi, contactName);
+        }
+        if (packageId === 1) finalMessage += (finalMessage ? "\n\n" : "") + "_~ Pesan ini dikirim via *SebarPesan*_";
+
+        // EKSEKUSI KIRIM
         try {
-            await client.sendMessage(jid, message);
+            if (mediaObj) {
+                await client.sendMessage(jid, mediaObj, { caption: finalMessage });
+            } else {
+                await client.sendMessage(jid, finalMessage);
+            }
             successCount++;
-            db.query(`INSERT INTO whatsapp_logs (user_id, account_id, recipient_number, message, status, direction) VALUES (?, ?, ?, ?, 'success', 'outbound')`, 
-                [ownerId, accountId, cleanNumber, message]); // Gunakan OwnerID untuk log
-            io.emit('wa:blast-progress', { accountId, index: ++processed, total: numbers.length, number, status: 'success' });
+            db.query(`INSERT INTO whatsapp_logs (user_id, account_id, recipient_number, message, file_path, status, direction) VALUES (?, ?, ?, ?, ?, 'success', 'outbound')`, 
+                [ownerId, accountId, cleanNumber, finalMessage, dbMediaPath]); 
+            io.emit('wa:blast-progress', { accountId, index: ++processed, total: numbers.length, number: numbers[i], status: 'success' });
         } catch (e) {
             failedCount++;
             db.query(`INSERT INTO whatsapp_logs (user_id, account_id, recipient_number, message, status, error_message, direction) VALUES (?, ?, ?, ?, 'failed', ?, 'outbound')`, 
-                [ownerId, accountId, cleanNumber, message, e.message]);
-            io.emit('wa:blast-progress', { accountId, index: ++processed, total: numbers.length, number, status: 'failed' });
+                [ownerId, accountId, cleanNumber, finalMessage, e.message]);
+            io.emit('wa:blast-progress', { accountId, index: ++processed, total: numbers.length, number: numbers[i], status: 'failed' });
         }
-        await new Promise(r => setTimeout(r, delay));
+
+        // Smart Delay
+        if (i < numbers.length - 1) {
+            let dynamicDelay = packageId === 1 ? [60000, 120000, 180000][Math.floor(Math.random() * 3)] : [5000, 10000, 15000][Math.floor(Math.random() * 3)];
+            await new Promise(r => setTimeout(r, dynamicDelay));
+        }
     }
     
     io.emit('wa:blast-done', { accountId, success: successCount, failed: failedCount, total: numbers.length });
 });
+
 
 // GET CLIENT STATUS (untuk debugging)
 router.get('/status/:accountId', auth, async (req, res) => {
@@ -1085,6 +1126,9 @@ router.get('/logs/summary', auth, async (req, res) => {
             WHERE t1.id IN (
                 SELECT MAX(id) FROM whatsapp_logs 
                 WHERE user_id = ? 
+                  -- FILTER DISINI AGAR QUERY LEBIH RINGAN DAN TIDAK AMBIGU
+                  AND recipient_number NOT LIKE '%@newsletter%' 
+                  AND recipient_number NOT LIKE '%@broadcast%'
                 GROUP BY recipient_number, account_id
             )
             AND t2.user_id = ?
@@ -1615,7 +1659,6 @@ router.put('/users/:id/package', auth, (req, res) => {
 // ==========================================
 // MODUL MANAJEMEN API KEY (UI)
 // ==========================================
-
 // 1. BUAT API KEY BARU
 router.post('/api-keys', auth, async (req, res) => {
     try {
@@ -1748,107 +1791,6 @@ router.post('/v1/send-message', async (req, res) => {
         }
     });
 });
-// ==========================================
-// 1. CRON JOB (AUTO SENDER)
-// ==========================================
-cron.schedule('* * * * *', () => {
-    console.log(`[CRON] Tick: ${new Date().toLocaleString()}`); 
-    
-    const query = `
-        SELECT t.*, u.parent_id, u.role 
-        FROM whatsapp_scheduled_blasts t
-        JOIN users u ON t.user_id = u.id
-        WHERE t.status = 'pending' AND t.schedule_time <= NOW()
-    `;
-    
-    db.query(query, async (err, tasks) => {
-        if(err) return console.error("[CRON DB ERROR]:", err);
-        if(!tasks.length) return; 
-
-        console.log(`[CRON] Menemukan ${tasks.length} tugas blast.`);
-
-        for (const task of tasks) {
-            // A. Update status jadi processing
-            db.query('UPDATE whatsapp_scheduled_blasts SET status="processing" WHERE id=?', [task.id]);
-
-            // B. Tentukan Sesi WA
-            const ownerId = (task.role === 'agent' && task.parent_id) ? task.parent_id : task.user_id;            
-            const sessionName = `wa_${ownerId}_${task.account_id}`; // Pastikan format sama dengan initClient
-            const client = clients[sessionName];
-            
-            // C. Cek Koneksi
-            if (!client) {
-                console.log(`[CRON ERROR] Sesi ${sessionName} tidak ditemukan di memori.`);
-                db.query('UPDATE whatsapp_scheduled_blasts SET status="failed" WHERE id=?', [task.id]);
-                continue; 
-            }
-
-            try {
-                // D. Kirim Pesan Loop
-                const numbers = JSON.parse(task.numbers); 
-                console.log(`[CRON] Memulai blast ID ${task.id} ke ${numbers.length} nomor.`);
-
-                for (let number of numbers) {
-                    let cleanNumber = number.replace(/\D/g, '');
-                    let jid = cleanNumber;
-
-                    if (!number.includes('@')) {
-                        if (cleanNumber.startsWith('08')) cleanNumber = '62' + cleanNumber.substring(1);
-                        jid = (cleanNumber.length > 15) ? `${cleanNumber}@g.us` : `${cleanNumber}@c.us`;
-                        
-                        // Cek User Terdaftar (Optional: Bisa dikomentari jika bikin lambat/error)
-                        try {
-                            const isRegistered = await client.isRegisteredUser(jid);
-                            if (!isRegistered) throw new Error('Nomor tidak terdaftar di WA');
-                        } catch (regErr) {
-                            console.error(`[CRON SKIP] ${cleanNumber}:`, regErr.message);
-                            // Simpan log gagal
-                            saveLog(ownerId, task.account_id, task.id, cleanNumber, task.message, 'failed', regErr.message);
-                            continue; // Skip nomor ini
-                        }
-                    } else {
-                        jid = number;
-                    }
-                    
-                    try {
-                        const sentMsg = await client.sendMessage(jid, task.message);
-                        const msgId = sentMsg.id._serialized; 
-
-                        // Simpan Log Sukses
-                        saveLog(ownerId, task.account_id, task.id, cleanNumber, task.message, 'sent', null, msgId);
-                            
-                    } catch (e) {
-                        console.error(`[CRON FAIL] Kirim ke ${jid}:`, e.message);
-                        saveLog(ownerId, task.account_id, task.id, cleanNumber, task.message, 'failed', e.message);                   
-                    }
-                    
-                    const delayTime = parseInt(task.delay) || 2000;
-                    await new Promise(r => setTimeout(r, delayTime));
-                }
-
-                // E. Selesai
-                db.query('UPDATE whatsapp_scheduled_blasts SET status="completed" WHERE id=?', [task.id]);
-                console.log(`[CRON] Blast ID ${task.id} Selesai.`);
-
-            } catch (error) {
-                console.error("[CRON FATAL]:", error);
-                db.query('UPDATE whatsapp_scheduled_blasts SET status="failed" WHERE id=?', [task.id]);
-            }
-        }
-    });
-});
-
-// Helper untuk simpan log agar rapi dan error tertangkap
-function saveLog(userId, accountId, blastId, number, message, status, error = null, msgId = null) {
-    const query = `
-        INSERT INTO whatsapp_logs 
-        (user_id, account_id, blast_id, recipient_number, message, status, direction, error_message, message_id) 
-        VALUES (?, ?, ?, ?, ?, ?, 'outbound', ?, ?)
-    `;
-    db.query(query, [userId, accountId, blastId, number, message, status, error, msgId], (err) => {
-        if (err) console.error("[DB LOG ERROR] Gagal simpan log:", err.message);
-    });
-}
 
 // 1. TAMBAH AUTO REPLY BARU
 router.post('/autoreply', auth, upload.single('media'), async (req, res) => {
@@ -1969,7 +1911,8 @@ router.delete('/autoreply/:id', auth, async (req, res) => {
     });
 });
 
-module.exports = {
-    router,
-    initClient
-};
+router.clients = clients;
+router.initClient = initClient;
+
+// Ekspor tunggal
+module.exports = router;

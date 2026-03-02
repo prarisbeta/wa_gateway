@@ -587,15 +587,13 @@
             }
         }
     </style>
-    <script src="https://cdn.socket.io/4.7.2/socket.io.min.js"></script>
-    <script src="js/sidebar.js"></script>
 </head>
 
 <body>
     <div id="wrapper">
         <!-- Sidebar -->
         <div id="sidebar-wrapper">
-            <div class="sidebar-heading"><i class="fab fa-whatsapp"></i> WA Gateway</div>
+            <div class="sidebar-heading"><img src="img/logo-sebar-pesan.png" width="200" title="logo sebarpesan" /></div>
             <div class="list-group list-group-flush">
                 <div class="text-center p-3 text-secondary">
                     <i class="fas fa-spinner fa-spin"></i> Memuat Menu...
@@ -723,6 +721,8 @@
     </div>
 
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="https://cdn.socket.io/4.7.2/socket.io.min.js"></script>
+    <script src="js/sidebar.js"></script>
     <script>
         // Toggle Sidebar
         document.getElementById("menu-toggle").addEventListener("click", function (e) {
@@ -939,21 +939,21 @@
             // Escape HTML dulu
             let formatted = escapeHtml(text);
             
+            // FORMAT WHATSAPP: Bintang (*), Underscore (_), Tilde (~)
+            formatted = formatted.replace(/\*(.*?)\*/g, '<strong>$1</strong>');
+            formatted = formatted.replace(/_(.*?)_/g, '<em>$1</em>');
+            formatted = formatted.replace(/~(.*?)~/g, '<del>$1</del>');
+            
             // Convert line breaks to <br>
             formatted = formatted.replace(/\n/g, '<br>');
             
-            // PERBAIKAN: Regex untuk mendeteksi mention dengan format @nama atau @nama dengan spasi
-            // Pattern ini akan mendeteksi @ diikuti oleh huruf, angka, dan spasi sampai sebelum tanda baca
+            // Regex untuk mendeteksi mention
             formatted = formatted.replace(/@([^<\s][^<\n]*?)(?=\s|$|<|br|,|\.|:|;|!|\?)/g, (match, name) => {
                 const trimmedName = name.trim();
-                console.log('Found mention:', trimmedName); // Debug
-                
                 const contact = findContactByName(trimmedName);
                 if (contact) {
-                    console.log('Contact found for mention:', contact);
                     return `<span class="mention clickable-mention" onclick="openChatFromMention('${contact.number}', '${contact.name.replace(/'/g, "\\'")}')" title="Klik untuk chat dengan ${contact.name}">${match}</span>`;
                 } else {
-                    console.log('No contact found for mention:', trimmedName);
                     return `<span class="mention">${match}</span>`;
                 }
             });
@@ -1171,27 +1171,29 @@
                 let senderName = '';
                 let cleanMessage = msg.message || '';
                 
+                // Parsing Group Sender (Multiline [\s\S]*)
                 if (isGroup && msg.direction === 'inbound') {
-                    const senderMatch = msg.message?.match(/^\[(.*?)\]:\s*(.*)$/);
+                    const senderMatch = cleanMessage.match(/^\[(.*?)\]:\s*([\s\S]*)$/);
                     if (senderMatch) {
                         senderName = senderMatch[1];
-                        cleanMessage = senderMatch[2];
+                        cleanMessage = senderMatch[2]; // Original text without sender prefix
                     } else {
                         senderName = msg.contact_name || 'Anggota Grup';
                     }
                 }
                 
                 const formattedMessage = formatMessageText(cleanMessage);
-                const mediaHtml = msg.file_path ? renderFileAttachment(msg.file_path, msg.message) : '';
-                const vcardHtml = msg.message?.includes('BEGIN:VCARD') ? renderVCard(msg.message) : '';
+                const mediaHtml = msg.file_path ? renderFileAttachment(msg.file_path, cleanMessage) : '';
+                const vcardHtml = cleanMessage.includes('BEGIN:VCARD') ? renderVCard(cleanMessage) : '';
                 const statusIcon = msg.direction === 'outbound' 
                     ? (msg.status === 'success' ? '<i class="fas fa-check-double text-primary ms-1"></i>' : '<i class="fas fa-exclamation-circle text-danger ms-1"></i>')
                     : '';
                 
+                // === LAYOUT PERBAIKAN: Nama diatas Media ===
                 return `<div class="msg ${msgClass}">
                     ${vcardHtml}
+                    ${senderName ? `<span class="msg-sender-name mb-1"><i class="fas fa-user-circle"></i> ${senderName}</span>` : ''}
                     ${mediaHtml}
-                    ${senderName ? `<span class="msg-sender-name"><i class="fas fa-user"></i> ${senderName}</span>` : ''}
                     <div class="message-content">${formattedMessage}</div>
                     <div class="msg-time">${msgTime} ${statusIcon}</div>
                 </div>`;
@@ -1297,7 +1299,9 @@
             const msg = msgInput.value.trim();
             if (!msg) return;
             
-            msgInput.value = '';
+            // Simpan teks sementara untuk berjaga-jaga jika gagal
+            const tempMsg = msg;
+            msgInput.value = ''; 
             
             try {
                 const res = await fetch(`${API}/wa/send/${selectedAccountId}`, {
@@ -1306,12 +1310,23 @@
                     body: JSON.stringify({ number: selectedNumber, message: msg })
                 });
                 
-                if (!res.ok) {
+                if (res.ok) {
+                    // --- FITUR AUTO REFRESH ---
+                    // 1. Refresh kotak obrolan (chat window)
+                    const currentName = document.getElementById('activeChatName').innerText;
+                    openChat(selectedNumber, 'whatsapp', selectedAccountId, currentName);
+                    
+                    // 2. Refresh daftar list di sidebar kiri agar pesan naik ke paling atas
+                    loadChatList();
+                } else {
                     const err = await res.json();
+                    msgInput.value = tempMsg; // Kembalikan teks jika gagal
                     alert('Gagal kirim: ' + (err.message || 'Unknown error'));
                 }
             } catch (error) {
                 console.error(error);
+                msgInput.value = tempMsg; // Kembalikan teks jika error jaringan
+                alert('Terjadi kesalahan jaringan.');
             }
         }
 
@@ -1328,6 +1343,21 @@
                 openChat(selectedNumber, 'whatsapp', selectedAccountId, document.getElementById('activeChatName').innerText);
             } else {
                 loadChatList();
+            }
+        });
+
+        // FITUR BARU: Socket Event Realtime Credit Update
+        socket.on('wa:credit-update', (data) => {
+            const creditDisplay = document.getElementById('userCredits');
+            if (creditDisplay) {
+                creditDisplay.innerText = data.credits;
+                localStorage.setItem('credits', data.credits); // Update local storage
+                
+                // Efek flash hijau sebentar untuk menandakan update
+                creditDisplay.parentElement.style.backgroundColor = '#d4edda';
+                setTimeout(() => {
+                    creditDisplay.parentElement.style.backgroundColor = '';
+                }, 500);
             }
         });
     </script>

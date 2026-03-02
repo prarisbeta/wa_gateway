@@ -27,13 +27,12 @@
 
         .card-custom { border: none; box-shadow: 0 0.125rem 0.25rem rgba(0, 0, 0, 0.075); border-radius: 10px; }
     </style>
-    <script src="js/sidebar.js"></script>
 </head>
 
 <body>
     <div class="d-flex" id="wrapper">
         <div id="sidebar-wrapper">
-            <div class="sidebar-heading"><i class="fab fa-whatsapp"></i> WA Gateway</div>
+            <div class="sidebar-heading"><img src="img/logo-sebar-pesan.png" width="200" title="logo sebarpesan" /></div>
             <div class="list-group list-group-flush">
                 <div class="text-center p-3"><i class="fas fa-spinner fa-spin"></i> Loading...</div>
             </div>
@@ -58,7 +57,7 @@
 
             <div class="container-fluid px-4 py-4">
                 <div class="d-flex justify-content-between align-items-center mb-4">
-                    <h3 class="mb-0"><i class="fas fa-file-invoice-dollar text-primary me-2"></i> Riwayat Pembayaran</h3>
+                    <h3 class="mb-0"><i class="fas fa-file-invoice-dollar text-success me-2"></i> Riwayat Pembayaran</h3>
                     <a href="pricing.html" class="btn btn-success"><i class="fas fa-shopping-cart"></i> Beli Paket Baru</a>
                 </div>
 
@@ -88,6 +87,7 @@
     </div>
 
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="js/sidebar.js"></script>
     <script>
         // Sidebar Toggle Logic
         document.getElementById("menu-toggle").addEventListener("click", function (e) {

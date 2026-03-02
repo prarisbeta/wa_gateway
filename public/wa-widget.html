@@ -1,6 +1,5 @@
 <!DOCTYPE html>
 <html lang="id">
-
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -22,101 +21,114 @@
             body.sb-sidenav-toggled #sidebar-wrapper { margin-left: -15rem; }
         }
         .card-custom { border: none; box-shadow: 0 0.125rem 0.25rem rgba(0, 0, 0, 0.075); border-radius: 10px; }
-        .preview-container {
-            position: relative;
-            height: 300px;
-            background: #e9ecef;
-            border-radius: 8px;
-            border: 2px dashed #ced4da;
-            overflow: hidden;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-        }
-        .code-output { background-color: #282c34; color: #61dafb; font-family: monospace; font-size: 0.85rem; border-radius: 8px; padding: 15px; min-height: 120px; }
+        .preview-container { position: relative; height: 280px; background: #e9ecef; border-radius: 8px; border: 2px dashed #ced4da; overflow: hidden; display: flex;}
         
-        /* Animasi untuk Preview Model 3 & 5 */
-        @keyframes sp-pulse { 0% { transform: scale(1); } 50% { transform: scale(1.05); } 100% { transform: scale(1); } }
+        @keyframes waPulse {
+            0% { box-shadow: 0 0 0 0 rgba(37, 211, 102, 0.6); }
+            70% { box-shadow: 0 0 0 15px rgba(37, 211, 102, 0); }
+            100% { box-shadow: 0 0 0 0 rgba(37, 211, 102, 0); }
+        }
     </style>
-    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
 </head>
-
 <body>
     <div class="d-flex" id="wrapper">
         <div id="sidebar-wrapper">
-            <div class="sidebar-heading"><i class="fab fa-whatsapp"></i> WA Gateway</div>
-            <div class="list-group list-group-flush">
-                <div class="text-center p-3"><i class="fas fa-spinner fa-spin"></i> Loading...</div>
-            </div>
+            <div class="sidebar-heading"><img src="img/logo-sebar-pesan.png" width="200" title="logo sebarpesan" /></div>
+            <div class="list-group list-group-flush"><div class="text-center p-3"><i class="fas fa-spinner fa-spin"></i> Loading...</div></div>
         </div>
-
 
         <div id="page-content-wrapper">
             <nav class="navbar navbar-expand-lg navbar-light bg-white border-bottom px-3">
                 <button class="btn btn-sm btn-outline-secondary" id="menu-toggle"><i class="fas fa-bars"></i></button>
                 <div class="ms-auto d-flex align-items-center gap-3">
-                    <div class="bg-light px-3 py-1 rounded-pill border">
-                        <i class="fas fa-coins text-warning me-1"></i> <span id="userCredits" class="fw-bold">0</span> Credits
-                    </div>
-                    <span id="userNameDisplay" class="fw-bold text-secondary">User</span>
+                    <a href="pricing.html" class="text-decoration-none text-dark">
+                        <div class="bg-light px-3 py-1 rounded-pill border hover-shadow"><i class="fas fa-coins text-warning me-1"></i> <span id="userCredits" class="fw-bold">0</span> Credits</div>
+                    </a>
+                    <a href="profile.html" class="fw-bold text-secondary text-decoration-none"><i class="fas fa-user-circle me-1"></i> <span id="userNameDisplay">User</span></a>
                 </div>
             </nav>
 
             <div class="container-fluid px-4 py-4">
-                <h3 class="mb-4"><i class="fas fa-comment-dots text-primary me-2"></i> WA Widget Generator</h3>
+                <h3 class="mb-4"><i class="fas fa-comment-dots text-success me-2"></i>Widget Manager</h3>
 
                 <div class="row">
                     <div class="col-lg-5 mb-4">
-                        <div class="card card-custom">
+                        <div class="card card-custom h-100">
+                            <div class="card-header bg-white fw-bold py-3 border-bottom-0"><i class="fas fa-sliders-h text-secondary me-1"></i> Konfigurasi Widget</div>
                             <div class="card-body">
                                 <form id="widgetForm">
                                     <div class="mb-3">
-                                        <label class="form-label small fw-bold">Model Widget</label>
+                                        <label class="form-label small fw-bold">Nomor WA Tujuan</label>
+                                        <input type="text" id="waNumber" class="form-control" placeholder="6281234567890">
+                                    </div>
+                                    <div class="mb-3">
+                                        <label class="form-label small fw-bold">Pesan Default (Opsional)</label>
+                                        <textarea id="waMessage" class="form-control" rows="2" placeholder="Halo admin..."></textarea>
+                                    </div>
+                                    <div class="mb-3">
+                                        <label class="form-label small fw-bold">Model Tampilan</label>
                                         <select id="widgetModel" class="form-select">
-                                            <option value="1">Model 1: Classic Pill</option>
-                                            <option value="2">Model 2: Floating Circle</option>
-                                            <option value="3">Model 3: WhatsApp Glow</option>
-                                            <option value="4">Model 4: Square Sidebar</option>
-                                            <option value="5">Model 5: Animated Wave</option>
+                                            <option value="1" selected>1. Classic Pill (Teks & Ikon)</option>
+                                            <option value="2">2. Floating Circle (Hanya Ikon)</option>
+                                            <option value="3">3. Rounded Square (Kotak Ikon)</option>
+                                            <option value="4">4. Pulse Circle (Animasi Denyut)</option>
+                                            <option value="5">5. Notification Badge (Titik Merah)</option>
+                                            <option value="6">6. Minimalist Outline (Garis Transparan)</option>
+                                            <option value="7">7. Color Gradient (Pill Gradasi)</option>
+                                            <option value="8">8. Chat Bubble (Pill dengan Ekor)</option>
+                                            <option value="9">9. Vertical Box (Kotak Vertikal)</option>
+                                            <option value="10">10. Heavy Shadow (Efek 3D Melayang)</option>
                                         </select>
                                     </div>
                                     <div class="mb-3">
-                                        <label class="form-label small fw-bold">Nomor WhatsApp</label>
-                                        <input type="text" id="waNumber" class="form-control" value="628123456789">
-                                    </div>
-                                    <div id="textInputGroup" class="mb-3">
                                         <label class="form-label small fw-bold">Teks Tombol</label>
                                         <input type="text" id="btnText" class="form-control" value="Chat via WhatsApp">
                                     </div>
                                     <div class="row">
                                         <div class="col-6 mb-3">
-                                            <label class="form-label small fw-bold">Warna</label>
+                                            <label class="form-label small fw-bold">Warna Tombol</label>
                                             <input type="color" id="btnColor" class="form-control form-control-color w-100" value="#25D366">
                                         </div>
                                         <div class="col-6 mb-3">
-                                            <label class="form-label small fw-bold">Posisi</label>
+                                            <label class="form-label small fw-bold">Posisi di Web</label>
                                             <select id="btnPosition" class="form-select">
-                                                <option value="right">Kanan</option>
-                                                <option value="left">Kiri</option>
+                                                <option value="right" selected>Kanan Bawah</option>
+                                                <option value="left">Kiri Bawah</option>
                                             </select>
                                         </div>
                                     </div>
+                                    <button type="button" class="btn btn-primary w-100 fw-bold mt-2" onclick="saveWidget()"><i class="fas fa-save me-1"></i> Simpan & Buat Widget</button>
                                 </form>
                             </div>
                         </div>
                     </div>
 
                     <div class="col-lg-7 mb-4">
-                        <div class="card card-custom h-100">
-                            <div class="card-body">
-                                <p class="small fw-bold text-muted">Live Preview:</p>
-                                <div class="preview-container mb-4" id="previewBox"></div>
+                        <div class="card card-custom mb-4">
+                            <div class="card-header bg-white fw-bold py-3 border-bottom-0"><i class="fas fa-eye text-secondary me-1"></i> Live Preview</div>
+                            <div class="card-body p-3">
+                                <div class="preview-container" id="previewBox"></div>
+                            </div>
+                        </div>
 
-                                <div class="d-flex justify-content-between align-items-end mb-2">
-                                    <p class="small text-muted mb-0">Salin script ini:</p>
-                                    <button class="btn btn-sm btn-primary" onclick="copyCode()"><i class="fas fa-copy"></i> Copy Script</button>
+                        <div class="card card-custom">
+                            <div class="card-header bg-white fw-bold py-3 border-bottom-0"><i class="fas fa-list text-secondary me-1"></i> Daftar Widget Saya</div>
+                            <div class="card-body p-0">
+                                <div class="table-responsive">
+                                    <table class="table table-hover align-middle mb-0">
+                                        <thead class="table-light">
+                                            <tr>
+                                                <th class="ps-3">Nomor WA</th>
+                                                <th>Model & Teks</th>
+                                                <th>Script</th>
+                                                <th class="text-center pe-3">Aksi</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody id="widgetTable">
+                                            <tr><td colspan="4" class="text-center py-4">Memuat data...</td></tr>
+                                        </tbody>
+                                    </table>
                                 </div>
-                                <textarea id="generatedCode" class="form-control code-output" readonly></textarea>
                             </div>
                         </div>
                     </div>
@@ -124,95 +136,145 @@
             </div>
         </div>
     </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
     <script src="js/sidebar.js"></script>
     <script>
-        // FUNGSI UTAMA GENERATE
-        function updateWidget() {
-            const num = document.getElementById('waNumber').value.replace(/\D/g, '');
-            const txt = document.getElementById('btnText').value;
-            const col = document.getElementById('btnColor').value.replace('#', '');
-            const mod = document.getElementById('widgetModel').value;
-            const pos = document.getElementById('btnPosition').value;
-            
-            // Sembunyikan text input jika model 2 (Circle)
-            document.getElementById('textInputGroup').style.display = (mod === "2") ? "none" : "block";
+        document.getElementById("menu-toggle").addEventListener("click", e => { e.preventDefault(); document.body.classList.toggle("sb-sidenav-toggled"); });
+        const API = ''; 
+        const token = localStorage.getItem('token');
+        if(!token) window.location.href = 'login.html';
+        
+        let userPackageId = 1;
 
-            // 1. Generate Script untuk User (Sesuai API Node.js sebelumnya)
-            const domain = window.location.origin;
-            const pkgId = (parseInt(localStorage.getItem('credits')) > 0) ? 2 : 1; 
-            const scriptTag = `<script src="${domain}/api/widget-render.js?n=${num}&t=${encodeURIComponent(txt)}&c=${col}&m=${mod}&pkg=${pkgId}"><\/script>`;
-            document.getElementById('generatedCode').value = scriptTag;
-
-            // 2. Render Live Preview
-            renderPreviewLocal(num, txt, '#' + col, mod, pos, pkgId);
-        }
-
-        function renderPreviewLocal(num, txt, col, mod, pos, pkg) {
-            let style = `background:${col}; color:white; padding:12px 20px; text-decoration:none; display:flex; align-items:center; border-radius:50px; font-family:sans-serif; box-shadow:0 4px 10px rgba(0,0,0,0.1);`;
-            let containerPos = (pos === 'left') ? 'left:20px;' : 'right:20px;';
-            let content = `<span>${txt}</span>`;
-
-            // Logika CSS per model di preview
-            if(mod === "2") {
-                style = `background:${col}; color:white; width:60px; height:60px; border-radius:50%; display:flex; align-items:center; justify-content:center; text-decoration:none; box-shadow:0 4px 10px rgba(0,0,0,0.1);`;
-                content = ""; 
-            } else if(mod === "3") {
-                style += `box-shadow: 0 0 15px ${col}; animation: sp-pulse 2s infinite;`;
-            } else if(mod === "4") {
-                style += `border-radius: 8px;`;
-            } else if(mod === "5") {
-                style += `animation: sp-pulse 1.5s infinite;`;
-            }
-
-            const previewHtml = `
-                <div style="position:absolute; bottom:20px; ${containerPos} z-index:10; display:flex; flex-direction:column; align-items:center;">
-                    <a href="#" style="${style}" onclick="return false;">
-                        <svg viewBox="0 0 32 32" width="24" height="24" fill="white" style="${mod === "2" ? "" : "margin-right:8px;"}"><path d="M16 2a13.94 13.94 0 0 0-11.83 21.3L2 30l6.86-2.14A13.94 13.94 0 1 0 16 2zm0 25.56a11.53 11.53 0 0 1-5.91-1.61l-.42-.25-4.41 1.38 1.4-4.3-.27-.43A11.55 11.55 0 1 1 16 27.56zm6.34-8.66c-.35-.18-2.05-1-2.37-1.12-.31-.11-.54-.18-.77.18-.22.35-.9 1.12-1.1 1.35-.2.22-.4.25-.75.07a9.42 9.42 0 0 1-2.77-1.71 10.43 10.43 0 0 1-1.92-2.39c-.2-.35-.02-.54.15-.71.15-.15.35-.4.52-.61.18-.2.24-.35.35-.59.11-.24.06-.45-.03-.64-.09-.18-.77-1.86-1.05-2.54-.28-.67-.56-.58-.77-.59h-.66c-.24 0-.63.09-.96.45s-1.27 1.25-1.27 3.04 1.3 3.52 1.48 3.76c.18.24 2.56 3.9 6.2 5.48.87.38 1.54.6 2.07.77.87.28 1.66.24 2.29.15.7-.11 2.05-.84 2.34-1.64.29-.8.29-1.49.2-1.64-.08-.15-.31-.24-.65-.42z"/></svg>
-                        ${content}
-                    </a>
-                    ${pkg === 1 ? `<div style="font-size:9px; color:#999; margin-top:4px;">Powered by SebarPesan</div>` : ''}
-                </div>`;
-            
-            document.getElementById('previewBox').innerHTML = previewHtml;
-        }
-
-        async function copyCode() {
-            try {
-                const response = await fetch('/user/generate-widget-limit', { method: 'POST' });
-                const res = await response.json();
-
-                if (res.status === 'success') {
-                    const codeOutput = document.getElementById('generatedCode');
-                    codeOutput.select();
-                    navigator.clipboard.writeText(codeOutput.value);
-                    Swal.fire('Berhasil!', 'Script disalin ke clipboard.', 'success');
-                } else {
-                    Swal.fire('Limit Tercapai', res.message, 'error');
-                }
-            } catch (e) {
-                Swal.fire('Error', 'Gagal menghubungi server.', 'error');
-            }
-        }
-
-        // Event Listeners
-        document.addEventListener('DOMContentLoaded', () => {
-            const inputs = ['waNumber', 'btnText', 'btnColor', 'btnPosition', 'widgetModel'];
-            inputs.forEach(id => {
-                const el = document.getElementById(id);
-                el.addEventListener(el.tagName === 'SELECT' ? 'change' : 'input', updateWidget);
-            });
-            
-            // Init data user
-            document.getElementById('userNameDisplay').innerText = localStorage.getItem('username') || 'User';
+        document.addEventListener('DOMContentLoaded', async () => {
+            document.getElementById('userNameDisplay').innerText = localStorage.getItem('username') || 'Admin';
             document.getElementById('userCredits').innerText = localStorage.getItem('credits') || '0';
             
-            updateWidget();
+            try {
+                const profileRes = await fetch(`${API}/user/profile`, { headers: { Authorization: 'Bearer ' + token }});
+                if(profileRes.ok) {
+                    const profile = await profileRes.json();
+                    userPackageId = profile.package_id || 1;
+                }
+            } catch(e) {}
+
+            updatePreview();
+            loadWidgets();
         });
 
-        document.getElementById("menu-toggle").addEventListener("click", (e) => {
-            e.preventDefault();
-            document.body.classList.toggle("sb-sidenav-toggled");
+        // --- PREVIEW WIDGET LOKAL ---
+        const inputs = ['waNumber', 'waMessage', 'btnText', 'btnColor', 'btnPosition', 'widgetModel'];
+        inputs.forEach(id => {
+            document.getElementById(id).addEventListener('input', updatePreview);
         });
+
+        function updatePreview() {
+            const color = document.getElementById('btnColor').value;
+            const text = document.getElementById('btnText').value || 'Chat via WhatsApp';
+            const position = document.getElementById('btnPosition').value;
+            const model = document.getElementById('widgetModel').value;
+            
+            const positionCSS = position === 'left' ? 'left: 20px;' : 'right: 20px;';
+            const creditPosCSS = position === 'left' ? 'left: 35px;' : 'right: 35px;';
+            
+            const isOutline = (model === '6');
+            const iconColor = isOutline ? color : 'white';
+            const hideText = ['2','3','4','5'].includes(model);
+            
+            const svgIcon = `<svg viewBox="0 0 32 32" width="24" height="24" fill="${iconColor}" style="${!hideText && model !== '9' ? 'margin-right:8px;' : ''}"><path d="M16 2a13.94 13.94 0 0 0-11.83 21.3L2 30l6.86-2.14A13.94 13.94 0 1 0 16 2zm0 25.56a11.53 11.53 0 0 1-5.91-1.61l-.42-.25-4.41 1.38 1.4-4.3-.27-.43A11.55 11.55 0 1 1 16 27.56zm6.34-8.66c-.35-.18-2.05-1-2.37-1.12-.31-.11-.54-.18-.77.18-.22.35-.9 1.12-1.1 1.35-.2.22-.4.25-.75.07a9.42 9.42 0 0 1-2.77-1.71 10.43 10.43 0 0 1-1.92-2.39c-.2-.35-.02-.54.15-.71.15-.15.35-.4.52-.61.18-.2.24-.35.35-.59.11-.24.06-.45-.03-.64-.09-.18-.77-1.86-1.05-2.54-.28-.67-.56-.58-.77-.59h-.66c-.24 0-.63.09-.96.45s-1.27 1.25-1.27 3.04 1.3 3.52 1.48 3.76c.18.24 2.56 3.9 6.2 5.48.87.38 1.54.6 2.07.77.87.28 1.66.24 2.29.15.7-.11 2.05-.84 2.34-1.64.29-.8.29-1.49.2-1.64-.08-.15-.31-.24-.65-.42z"/></svg>`;
+
+            let btnCss = ""; let btnInner = "";
+
+            switch(model) {
+                case '1': btnCss = `padding:10px 20px; border-radius:50px; background-color:${color}; color:white; display:flex; align-items:center;`; btnInner = svgIcon + text; break;
+                case '2': btnCss = `width:60px; height:60px; border-radius:50%; background-color:${color}; display:flex; align-items:center; justify-content:center;`; btnInner = svgIcon; break;
+                case '3': btnCss = `width:55px; height:55px; border-radius:15px; background-color:${color}; display:flex; align-items:center; justify-content:center;`; btnInner = svgIcon; break;
+                case '4': btnCss = `width:60px; height:60px; border-radius:50%; background-color:${color}; display:flex; align-items:center; justify-content:center; animation: waPulse 2s infinite;`; btnInner = svgIcon; break;
+                case '5': btnCss = `width:60px; height:60px; border-radius:50%; background-color:${color}; display:flex; align-items:center; justify-content:center;`; btnInner = svgIcon + `<span style="position:absolute; top:2px; right:2px; width:15px; height:15px; background:#dc3545; border-radius:50%; border:2px solid white;"></span>`; break;
+                case '6': btnCss = `padding:10px 20px; border-radius:50px; background-color:#fff; color:${color}; border:2px solid ${color}; display:flex; align-items:center;`; btnInner = svgIcon + `<span style="font-weight:bold;">${text}</span>`; break;
+                case '7': btnCss = `padding:10px 20px; border-radius:50px; background:linear-gradient(135deg, ${color}, #4bffa5); color:white; display:flex; align-items:center; border:1px solid rgba(255,255,255,0.3);`; btnInner = svgIcon + text; break;
+                case '8': let br = position === 'left' ? '20px 20px 20px 0' : '20px 20px 0 20px'; btnCss = `padding:12px 20px; border-radius:${br}; background-color:${color}; color:white; display:flex; align-items:center;`; btnInner = svgIcon + text; break;
+                case '9': btnCss = `padding:15px 10px; border-radius:12px; background-color:${color}; color:white; display:flex; flex-direction:column; align-items:center; gap:5px; font-size:12px; min-width:80px; text-align:center;`; btnInner = svgIcon + `<span>${text}</span>`; break;
+                case '10': btnCss = `padding:12px 25px; border-radius:50px; background-color:${color}; color:white; display:flex; align-items:center; box-shadow: 0 10px 20px -5px ${color}; transform: translateY(-3px);`; btnInner = svgIcon + text; break;
+            }
+
+            let previewHTML = `
+                <div style="position:absolute; bottom:25px; ${positionCSS} box-shadow:0 4px 10px rgba(0,0,0,0.15); font-family:sans-serif; font-size:15px; box-sizing:border-box; ${btnCss}">
+                    ${btnInner}
+                </div>
+            `;
+            
+            if (userPackageId == 1) {
+                previewHTML += `<div style="position:absolute; bottom:5px; ${creditPosCSS} font-size:10px; color:#888; font-family:sans-serif;">Powered by <b>SebarPesan</b></div>`;
+            }
+            
+            document.getElementById('previewBox').innerHTML = previewHTML;
+        }
+
+        async function loadWidgets() {
+            try {
+                const res = await fetch(`${API}/widget/list`, { headers: { Authorization: `Bearer ${token}` }});
+                const data = await res.json();
+                
+                const tbody = document.getElementById('widgetTable');
+                if(!data || data.length === 0) {
+                    tbody.innerHTML = '<tr><td colspan="4" class="text-center py-4 text-muted small">Belum ada widget.</td></tr>';
+                    return;
+                }
+
+                tbody.innerHTML = data.map(w => `
+                    <tr>
+                        <td class="ps-3 fw-bold">${w.phone}</td>
+                        <td class="small">Mod: ${w.widget_model} <span class="badge ms-1" style="background-color:${w.color};">${w.text}</span></td>
+                        <td><button class="btn btn-sm btn-outline-secondary" onclick="copyScript('${w.widget_token}')"><i class="fas fa-copy"></i> Script</button></td>
+                        <td class="text-center pe-3"><button class="btn btn-sm btn-danger" onclick="deleteWidget(${w.id})"><i class="fas fa-trash"></i></button></td>
+                    </tr>
+                `).join('');
+            } catch (err) {}
+        }
+
+        async function saveWidget() {
+            const payload = {
+                phone: document.getElementById('waNumber').value,
+                message: document.getElementById('waMessage').value,
+                text: document.getElementById('btnText').value,
+                color: document.getElementById('btnColor').value,
+                position: document.getElementById('btnPosition').value,
+                widget_model: document.getElementById('widgetModel').value
+            };
+
+            if(!payload.phone) return Swal.fire('Perhatian', 'Nomor WA wajib diisi!', 'warning');
+            Swal.fire({ title: 'Menyimpan...', didOpen: () => Swal.showLoading() });
+
+            try {
+                const res = await fetch(`${API}/widget/generate-widget`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+                    body: JSON.stringify(payload)
+                });
+                const result = await res.json();
+                if(res.ok && result.status === 'success') {
+                    Swal.fire('Berhasil!', 'Widget telah disimpan.', 'success');
+                    loadWidgets(); 
+                } else { Swal.fire('Gagal', result.message || 'Error', 'error'); }
+            } catch(err) { Swal.fire('Error', 'Kesalahan jaringan', 'error'); }
+        }
+
+        async function deleteWidget(id) {
+            if(confirm('Hapus widget ini? Script di web Anda akan berhenti berfungsi.')) {
+                await fetch(`${API}/widget/delete/${id}`, { method: 'DELETE', headers: { Authorization: `Bearer ${token}` }});
+                loadWidgets();
+            }
+        }
+
+        function copyScript(widgetToken) {
+            const hostUrl = window.location.origin;
+            const scriptTag = `<script src="${hostUrl}/widget/render/${widgetToken}"><\/script>`;
+            navigator.clipboard.writeText(scriptTag);
+            Swal.fire({ title: 'Tersalin!', text: 'Script siap dipaste di website Anda.', icon: 'success', timer: 2000, showConfirmButton: false });
+        }
     </script>
 </body>
 </html>

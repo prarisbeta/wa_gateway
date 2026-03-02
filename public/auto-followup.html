@@ -1,0 +1,391 @@
+<!DOCTYPE html>
+<html lang="id">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Auto Follow Up - WhatsApp Gateway</title>
+    <link rel="icon" type="image/x-icon" href="/favicon.ico">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        body { background-color: #f8f9fa; overflow-x: hidden; }
+        #sidebar-wrapper { min-height: 100vh; margin-left: -15rem; transition: margin .25s ease-out; background: #fff; border-right: 1px solid #dee2e6; }
+        #sidebar-wrapper .sidebar-heading { padding: 1.2rem; font-size: 1.2rem; font-weight: bold; color: #00a884; border-bottom: 1px solid #dee2e6; }
+        #sidebar-wrapper .list-group-item { border: none; padding: 1rem 1.2rem; }
+        #page-content-wrapper { min-width: 100vw; }
+        body.sb-sidenav-toggled #sidebar-wrapper { margin-left: 0; }
+        @media (min-width: 768px) {
+            #sidebar-wrapper { margin-left: 0; }
+            #page-content-wrapper { min-width: 0; width: 100%; }
+            body.sb-sidenav-toggled #sidebar-wrapper { margin-left: -15rem; }
+        }
+        .card-custom { border: none; box-shadow: 0 0.125rem 0.25rem rgba(0, 0, 0, 0.075); border-radius: 10px; }
+        .step-badge { width: 30px; height: 30px; border-radius: 50%; background: #00a884; color: white; display: inline-flex; align-items: center; justify-content: center; font-weight: bold;}
+    </style>
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    <script src="js/sidebar.js"></script>
+</head>
+
+<body>
+    <div class="d-flex" id="wrapper">
+        <div id="sidebar-wrapper">
+            <div class="sidebar-heading"><img src="img/logo-sebar-pesan.png" width="200" title="logo sebarpesan" /></div>
+            <div class="list-group list-group-flush">
+                <div class="text-center p-3"><i class="fas fa-spinner fa-spin"></i> Loading...</div>
+            </div>
+        </div>
+
+        <div id="page-content-wrapper">
+            <nav class="navbar navbar-expand-lg navbar-light bg-white border-bottom px-3">
+                <button class="btn btn-sm btn-outline-secondary" id="menu-toggle"><i class="fas fa-bars"></i></button>
+                <div class="ms-auto fw-bold text-secondary">
+                    <i class="fas fa-user-circle me-1"></i> <span id="userNameDisplay">User</span>
+                </div>
+            </nav>
+
+            <div class="container-fluid px-4 py-4">
+                <h3 class="mb-4"><i class="fas fa-paper-plane text-success me-2"></i> Auto Follow Up & Reminder</h3>
+
+                <div class="row">
+                    <div class="col-lg-4 mb-4">
+                        <div class="card card-custom h-100">
+                            <div class="card-header bg-white fw-bold py-3"><i class="fas fa-plus-circle text-success me-1"></i> Buat Campaign</div>
+                            <div class="card-body">
+                                <div class="mb-3">
+                                    <label class="form-label small fw-bold">Nama Campaign</label>
+                                    <input type="text" id="campaignName" class="form-control" placeholder="Contoh: Promo Lebaran">
+                                </div>
+                                <button class="btn btn-success w-100 fw-bold" onclick="createCampaign()">Simpan Campaign</button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="col-lg-8 mb-4">
+                        <div class="card card-custom h-100">
+                            <div class="card-header bg-white fw-bold py-3"><i class="fas fa-list text-secondary me-1"></i> Daftar Campaign Saya</div>
+                            <div class="card-body p-0">
+                                <div class="table-responsive">
+                                    <table class="table table-hover align-middle mb-0">
+                                        <thead class="table-light">
+                                            <tr>
+                                                <th class="ps-3">Nama Campaign</th>
+                                                <th>Status</th>
+                                                <th>Tanggal Dibuat</th>
+                                                <th class="text-center pe-3">Aksi</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody id="campaignTable">
+                                            <tr><td colspan="4" class="text-center py-4">Memuat data...</td></tr>
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal fade" id="manageModal" tabindex="-1">
+        <div class="modal-dialog modal-xl modal-dialog-scrollable">
+            <div class="modal-content">
+                <div class="modal-header bg-light">
+                    <h5 class="modal-title fw-bold"><i class="fas fa-cog text-secondary me-2"></i> Kelola Campaign: <span id="modalCampName" class="text-primary"></span></h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body bg-light">
+                    <input type="hidden" id="activeCampId">
+                    
+                    <div class="row g-4">
+                        <div class="col-md-7">
+                            <div class="card card-custom border-0 shadow-sm mb-4">
+                                <div class="card-header bg-white fw-bold"><i class="fas fa-envelope-open-text text-warning me-1"></i> Tambah Urutan Pesan</div>
+                                <div class="card-body">
+                                    <div class="row g-2 mb-3">
+                                        <div class="col-3">
+                                            <label class="small fw-bold">Pesan Ke-</label>
+                                            <input type="number" id="stepOrder" class="form-control" value="1" min="1">
+                                        </div>
+                                        <div class="col-3">
+                                            <label class="small fw-bold">Jeda Hari</label>
+                                            <input type="number" id="delayDays" class="form-control" value="0" min="0">
+                                        </div>
+                                        <div class="col-3">
+                                            <label class="small fw-bold">Jeda Jam</label>
+                                            <input type="number" id="delayHours" class="form-control" value="0" min="0" max="23">
+                                        </div>
+                                        <div class="col-3">
+                                            <label class="small fw-bold">Jeda Menit</label>
+                                            <input type="number" id="delayMinutes" class="form-control" value="1" min="0" max="59">
+                                        </div>
+                                    </div>
+                                    <div class="mb-2">
+                                        <label class="small fw-bold text-primary"><i class="fas fa-file-alt"></i> Gunakan Template</label>
+                                        <select id="templateSelect" class="form-select form-select-sm" onchange="applyTemplate('stepMessage')">
+                                            <option value="">-- Ketik manual atau Pilih Template --</option>
+                                        </select>
+                                    </div>
+                                    <div class="mb-3">
+                                        <label class="small fw-bold">Isi Pesan WA</label>
+                                        <textarea id="stepMessage" class="form-control" rows="3" placeholder="Halo kak, ini pesan otomatis..."></textarea>
+                                    </div>
+                                    <button class="btn btn-success btn-sm w-100 fw-bold" onclick="addStep()"><i class="fas fa-plus"></i> Simpan Pesan</button>
+                                </div>
+                            </div>
+
+                            <h6 class="fw-bold mb-3">Skenario Pesan:</h6>
+                            <div id="stepsContainer">
+                                <div class="text-muted small text-center py-3">Belum ada pesan.</div>
+                            </div>
+                        </div>
+
+                        <div class="col-md-5">
+                            <div class="card card-custom border-0 shadow-sm mb-4">
+                                <div class="card-header bg-white fw-bold"><i class="fas fa-user-plus text-primary me-1"></i> Masukkan Nomor Target</div>
+                                <div class="card-body">
+                                    <div class="input-group">
+                                        <input type="text" id="targetPhone" class="form-control" placeholder="628123456789">
+                                        <button class="btn btn-primary" onclick="addSubscriber()">Tambah</button>
+                                    </div>
+                                    <div class="form-text small">Nomor ini akan langsung masuk ke antrean pesan Ke-1 sesuai jeda waktu yang diatur.</div>
+                                </div>
+                            </div>
+
+                            <h6 class="fw-bold mb-3">Daftar Antrean Target:</h6>
+                            <div class="card card-custom border-0 shadow-sm">
+                                <div class="table-responsive">
+                                    <table class="table table-sm align-middle mb-0">
+                                        <thead class="table-light small">
+                                            <tr><th>Nomor WA</th><th>Status</th><th>Pesan Ke</th></tr>
+                                        </thead>
+                                        <tbody id="subscriberTable" class="small">
+                                            <tr><td colspan="3" class="text-center py-2 text-muted">Belum ada target.</td></tr>
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        // Init Menu & Auth
+        document.getElementById("menu-toggle").addEventListener("click", e => { e.preventDefault(); document.body.classList.toggle("sb-sidenav-toggled"); });
+        document.getElementById('userNameDisplay').innerText = localStorage.getItem('username') || 'Admin';
+        
+        const API = '/api/followup';
+        const token = localStorage.getItem('token');
+        if(!token) window.location.href = 'login.html';
+        const manageModal = new bootstrap.Modal(document.getElementById('manageModal'));
+
+        let globalTemplates = [];
+
+        // 1. Fungsi untuk mengambil data template dari API
+        async function loadTemplatesForDropdown() {
+            try {
+                // Pastikan Anda sudah mendefinisikan variabel 'token' di file HTML Anda
+                const res = await fetch('/api/templates', { 
+                    headers: { Authorization: `Bearer ${localStorage.getItem('token')}` } 
+                });
+                globalTemplates = await res.json();
+                
+                const select = document.getElementById('templateSelect');
+                if (globalTemplates.length > 0) {
+                    globalTemplates.forEach(t => {
+                        const opt = document.createElement('option');
+                        opt.value = t.id;
+                        opt.text = t.name;
+                        select.appendChild(opt);
+                    });
+                }
+            } catch (err) { 
+                console.error('Gagal memuat template', err); 
+            }
+        }
+
+        // 2. Fungsi untuk memasukkan isi template ke dalam textarea
+        function applyTemplate(targetTextAreaId) {
+            const id = document.getElementById('templateSelect').value;
+            const textarea = document.getElementById(targetTextAreaId);
+            
+            // Jika user memilih "Ketik manual", kosongkan kotak teks
+            if (!id) {
+                textarea.value = '';
+                return;
+            }
+            
+            // Cari data template berdasarkan ID yang dipilih
+            const t = globalTemplates.find(x => x.id == id);
+            if (t) {
+                let fullMessage = '';
+                
+                // Susun Header
+                if (t.header_type === 'text' && t.header) {
+                    fullMessage += `*${t.header}*\n\n`; // Tercetak tebal di WA
+                } else if (t.header_type !== 'none' && t.header_type !== 'text' && t.header) {
+                    // Jika berupa media (gambar/video/dokumen), lampirkan URL/Keterangan di atas
+                    fullMessage += `[Lampiran ${t.header_type.toUpperCase()}: ${t.header}]\n\n`;
+                }
+                
+                // Susun Body (Pesan Utama)
+                fullMessage += t.message;
+                
+                // Susun Footer
+                if (t.footer) {
+                    fullMessage += `\n\n_${t.footer}_`; // Tercetak miring di WA sebagai footer
+                }
+                
+                // Masukkan pesan yang sudah dirakit ke dalam textarea
+                textarea.value = fullMessage;
+                
+                // Trigger event input (berguna jika textarea memiliki fitur live preview/character counter)
+                textarea.dispatchEvent(new Event('input'));
+            }
+        }
+
+        // --- LOAD CAMPAIGNS ---
+        async function loadCampaigns() {
+            try {
+                const res = await fetch(`${API}/campaigns`, { headers: { Authorization: `Bearer ${token}` } });
+                const data = await res.json();
+                const tbody = document.getElementById('campaignTable');
+                
+                if(data.length === 0) {
+                    tbody.innerHTML = '<tr><td colspan="4" class="text-center py-4 text-muted">Belum ada campaign.</td></tr>'; return;
+                }
+
+                tbody.innerHTML = data.map(c => `
+                    <tr>
+                        <td class="ps-3 fw-bold text-primary">${c.name}</td>
+                        <td><span class="badge ${c.status === 'active' ? 'bg-success' : 'bg-secondary'}">${c.status.toUpperCase()}</span></td>
+                        <td class="small text-muted">${new Date(c.created_at).toLocaleDateString('id-ID')}</td>
+                        <td class="text-center pe-3">
+                            <button class="btn btn-sm btn-outline-primary" onclick="openManage(${c.id}, '${c.name}')"><i class="fas fa-cogs"></i> Kelola</button>
+                        </td>
+                    </tr>
+                `).join('');
+            } catch (err) { console.error(err); }
+        }
+
+        // --- CREATE CAMPAIGN ---
+        async function createCampaign() {
+            const name = document.getElementById('campaignName').value;
+            if(!name) return Swal.fire('Error', 'Nama wajib diisi', 'error');
+
+            const res = await fetch(`${API}/campaign`, {
+                method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+                body: JSON.stringify({ name })
+            });
+            if(res.ok) {
+                Swal.fire('Sukses', 'Campaign Dibuat!', 'success');
+                document.getElementById('campaignName').value = '';
+                loadCampaigns();
+            }
+        }
+
+        // --- OPEN KELOLA MODAL ---
+        async function openManage(id, name) {
+            document.getElementById('activeCampId').value = id;
+            document.getElementById('modalCampName').innerText = name;
+            await loadCampaignDetails(id);
+            manageModal.show();
+        }
+
+        // --- LOAD DETAILS (STEPS & SUBSCRIBERS) ---
+        async function loadCampaignDetails(id) {
+            const res = await fetch(`${API}/campaign/${id}`, { headers: { Authorization: `Bearer ${token}` } });
+            const data = await res.json();
+
+            // Render Steps
+            const stepsDiv = document.getElementById('stepsContainer');
+            if(data.steps.length === 0) {
+                stepsDiv.innerHTML = '<div class="alert alert-secondary small text-center">Belum ada skenario pesan. Tambahkan di atas.</div>';
+            } else {
+                stepsDiv.innerHTML = data.steps.map(s => `
+                    <div class="card border-0 shadow-sm mb-2">
+                        <div class="card-body p-3 d-flex align-items-center">
+                            <div class="step-badge me-3">${s.sequence_order}</div>
+                            <div>
+                                <div class="small fw-bold text-muted mb-1"><i class="fas fa-clock"></i> Jeda: ${s.delay_days} Hari, ${s.delay_hours} Jam, ${s.delay_minutes} Menit</div>
+                                <div class="small bg-light p-2 rounded border">${s.message}</div>
+                            </div>
+                        </div>
+                    </div>
+                `).join('');
+            }
+
+            // Render Target
+            const subTable = document.getElementById('subscriberTable');
+            if(data.subscribers.length === 0) {
+                subTable.innerHTML = '<tr><td colspan="3" class="text-center py-3 text-muted">Belum ada target di campaign ini.</td></tr>';
+            } else {
+                subTable.innerHTML = data.subscribers.map(s => `
+                    <tr>
+                        <td class="fw-bold">${s.phone}</td>
+                        <td><span class="badge ${s.status==='completed'?'bg-success':'bg-warning text-dark'}">${s.status}</span></td>
+                        <td class="text-center">${s.current_step_order}</td>
+                    </tr>
+                `).join('');
+            }
+        }
+
+        // --- ADD STEP PESSAN ---
+        async function addStep() {
+            const payload = {
+                campaign_id: document.getElementById('activeCampId').value,
+                sequence_order: document.getElementById('stepOrder').value,
+                delay_days: document.getElementById('delayDays').value,
+                delay_hours: document.getElementById('delayHours').value,
+                delay_minutes: document.getElementById('delayMinutes').value,
+                message: document.getElementById('stepMessage').value
+            };
+            
+            if(!payload.message) return Swal.fire('Error', 'Pesan kosong', 'error');
+
+            const res = await fetch(`${API}/step`, {
+                method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, body: JSON.stringify(payload)
+            });
+            
+            if(res.ok) {
+                document.getElementById('stepMessage').value = '';
+                document.getElementById('stepOrder').value = parseInt(payload.sequence_order) + 1; // auto increment UI
+                loadCampaignDetails(payload.campaign_id);
+            }
+        }
+
+        // --- ADD SUBSCRIBER ---
+        async function addSubscriber() {
+            const phone = document.getElementById('targetPhone').value;
+            const campaign_id = document.getElementById('activeCampId').value;
+            if(!phone) return;
+
+            const res = await fetch(`${API}/add-subscriber`, {
+                method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, 
+                body: JSON.stringify({ campaign_id, phone })
+            });
+            
+            const result = await res.json();
+            if(res.ok) {
+                document.getElementById('targetPhone').value = '';
+                Swal.fire({toast: true, position: 'top-end', icon: 'success', title: 'Target Masuk Antrean!', showConfirmButton: false, timer: 2000});
+                loadCampaignDetails(campaign_id);
+            } else {
+                Swal.fire('Gagal', result.message, 'error');
+            }
+        }
+
+        document.addEventListener('DOMContentLoaded', () => {            
+            // Init Load
+            loadCampaigns();
+            loadTemplatesForDropdown();
+        });
+    </script>
+</body>
+</html>

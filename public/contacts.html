@@ -32,7 +32,7 @@
 <body>
     <div class="d-flex" id="wrapper">
         <div id="sidebar-wrapper">
-            <div class="sidebar-heading"><i class="fab fa-whatsapp"></i> WA Gateway</div>
+            <div class="sidebar-heading"><img src="img/logo-sebar-pesan.png" width="200" title="logo sebarpesan" /></div>
             <div class="list-group list-group-flush">
                 <div class="text-center p-3"><i class="fas fa-spinner fa-spin"></i> Loading...</div>
             </div>
@@ -363,10 +363,44 @@
         }
 
         function exportContacts() {
-            // Ambil data dari tabel yang ada
-            const table = document.querySelector("whatsapp_contacts"); 
-            const wb = XLSX.utils.table_to_book(table, { sheet: "Kontak" });
-            XLSX.writeFile(wb, "Daftar_Kontak.xlsx");
+            // Validasi jika data kosong
+            if (!filteredData || filteredData.length === 0) {
+                return Swal.fire('Perhatian', 'Tidak ada data kontak untuk diexport!', 'warning');
+            }
+
+            // 1. Siapkan / Petakan Data Bersih khusus untuk Excel
+            const excelData = filteredData.map((c, index) => {
+                let typeLabel = 'Personal';
+                if (c.type === 'group') typeLabel = 'Group WA';
+                if (c.type === 'label') typeLabel = 'List / Label';
+
+                return {
+                    "No": index + 1,
+                    "Nama Kontak": c.name || c.pushname || 'Tanpa Nama',
+                    "Nomor Telepon": c.number,
+                    "Tipe": typeLabel
+                };
+            });
+
+            // 2. Buat Worksheet dari Data JSON
+            const ws = XLSX.utils.json_to_sheet(excelData);
+
+            // Merapikan lebar kolom (Auto-width)
+            const wscols = [
+                {wch: 5},  // No
+                {wch: 30}, // Nama
+                {wch: 20}, // Nomor
+                {wch: 15}  // Tipe
+            ];
+            ws['!cols'] = wscols;
+
+            // 3. Buat Workbook dan gabungkan
+            const wb = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(wb, ws, "Daftar Kontak");
+
+            // 4. Download File
+            const fileName = `Export_Kontak_${currentTab}_${new Date().getTime()}.xlsx`;
+            XLSX.writeFile(wb, fileName);
         }
 
         // 2. Fungsi Download Template

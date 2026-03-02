@@ -1,10 +1,10 @@
 const mysql = require('mysql2');
 
 const db = mysql.createPool({
-    host: '202.155.91.69',
+    host: '116.66.205.211',
     user: 'root',
-    password: 'm4nj4dd4w4j4dd4',
-    database: 'wagateway_prod',
+    password: 'Cy13erM4mp4ng@2024',
+    database: 'sp_sender',
     charset: 'utf8mb4'
 });
 

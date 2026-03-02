@@ -5,10 +5,9 @@ const http = require('http');
 const socketIO = require('socket.io');
 const cors = require('cors');
 const db = require('./config/db');
+
+// Import modul WA (yang berisi router, clients, dan fungsi initClient)
 const wa = require('./routes/whatsapp'); 
-const superadminRoutes = require('./routes/superadmin');
-const paymentRoute = require('./routes/payment');
-// const cron = require('node-cron'); // Tidak butuh cron di sini
 
 const app = express();
 const server = http.createServer(app);
@@ -46,20 +45,35 @@ app.get('/', (req, res) => {
     res.sendFile(path.join(__dirname, 'public/login.html'));
 });
 
-// Routes API
+// ==========================================
+// ROUTES API
+// ==========================================
 app.use('/auth', require('./routes/auth'));
-app.use('/wa', wa.router);
-app.use('/superadmin', superadminRoutes);
+app.use('/superadmin', require('./routes/superadmin'));
 app.use('/user', require('./routes/user'));
-app.use('/api/payment', paymentRoute);
+app.use('/widget', require('./routes/widget'));
+app.use('/api/payment', require('./routes/payment'));
+app.use('/api/followup', require('./routes/followup'));
+app.use('/api/templates', require('./routes/template'));
+// PERBAIKAN: Gunakan 'wa' langsung karena itu adalah router
+app.use('/wa', wa); 
 
+// ==========================================
+// SOCKET & SERVER
+// ==========================================
 io.on('connection', socket => {
     console.log('Client connected:', socket.id);
 });
 
 server.listen(3000, () => {
-    console.log('Server running on http://localhost:3000');
+    console.log('🚀 Server running on http://localhost:3000');
 });
+
+// ==========================================
+// CRON JOBS & AUTO-RESTORE SESSIONS
+// ==========================================
+// PERBAIKAN: Panggil cron job setelah server berjalan agar aman
+require('./cronjob');
 
 // Re-init session saat server restart
 setTimeout(() => {
@@ -69,7 +83,11 @@ setTimeout(() => {
          JOIN whatsapp_accounts wa ON ws.account_id = wa.id
          WHERE ws.status='ready'`,
         (err, rows) => {
-            if (err) return console.error(err);
+            if (err) return console.error("DB Error Re-init:", err);
+
+            if(rows.length > 0) {
+                console.log(`🔄 Membangunkan kembali ${rows.length} sesi WhatsApp...`);
+            }
 
             rows.forEach(row => {
                 // Buat req object palsu untuk initClient
@@ -79,11 +97,14 @@ setTimeout(() => {
                     get: (key) => key === 'io' ? io : null
                 };
                 
-                wa.initClient(fakeReq, row.account_id)
-                    .catch(err => console.error(`Gagal re-init session ${row.account_id}:`, err));
+                // Panggil fungsi initClient yang diekspor dari routes/whatsapp.js
+                if (typeof wa.initClient === 'function') {
+                    wa.initClient(fakeReq, row.account_id)
+                        .catch(err => console.error(`Gagal re-init session ${row.account_id}:`, err));
+                } else {
+                    console.log(`⚠️ wa.initClient tidak ditemukan. Pastikan Anda sudah mengekspornya di routes/whatsapp.js`);
+                }
             });
-            
-            console.log(`🔄 Mere-init ${rows.length} session WhatsApp`);
         }
     );
-}, 5000); // Tambah delay menjadi 5 detik
+}, 5000); // Delay 5 detik

@@ -12,10 +12,9 @@
     <script src="https://npmcdn.com/flatpickr/dist/l10n/id.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
     <script src="https://cdn.socket.io/4.7.2/socket.io.min.js"></script>
-    <script src="https://html2canvas.hertzen.com/dist/html2canvas.min.js"></script>
 
     <style>
-        body { background-color: #f8f9fa; }
+        body { background-color: #f8f9fa; overflow-x: hidden; }
         #sidebar-wrapper { min-height: 100vh; margin-left: -15rem; transition: margin .25s ease-out; background: #fff; border-right: 1px solid #dee2e6; }
         #sidebar-wrapper .sidebar-heading { padding: 1.2rem; font-size: 1.2rem; font-weight: bold; color: #00a884; border-bottom: 1px solid #dee2e6; }
         #sidebar-wrapper .list-group-item { border: none; padding: 1rem 1.2rem; }
@@ -27,32 +26,26 @@
             body.sb-sidenav-toggled #sidebar-wrapper { margin-left: -15rem; }
         }
 
-        /* Style untuk Contact List Selection */
-        .contact-list-container {
-            max-height: 300px;
-            overflow-y: auto;
-            border: 1px solid #dee2e6;
-            border-radius: 5px;
-            background: #fff;
-        }
-        .contact-item {
-            padding: 8px 12px;
-            border-bottom: 1px solid #f1f1f1;
-            cursor: pointer;
-            transition: background 0.2s;
-        }
+        .contact-list-container { max-height: 250px; overflow-y: auto; border: 1px solid #dee2e6; border-radius: 5px; background: #fff; }
+        .contact-item { padding: 8px 12px; border-bottom: 1px solid #f1f1f1; cursor: pointer; transition: background 0.2s; }
         .contact-item:hover { background-color: #f0f2f5; }
-        .contact-item.selected { background-color: #e8f5e9; } /* Hijau muda jika dipilih */
-        .contact-item:last-child { border-bottom: none; }
+        .contact-item.selected { background-color: #e8f5e9; } 
+        
+        /* DESAIN WHATSAPP PREVIEW */
+        .wa-bg { background-color: #efeae2; background-image: url('https://user-images.githubusercontent.com/15075759/28719144-86dc0f70-73b1-11e7-911d-60d70fcded21.png'); border-radius: 8px; height: 350px; position: relative; overflow-y: auto; padding: 15px; display: flex; flex-direction: column; }
+        .wa-bubble { background-color: #d9fdd3; padding: 8px 12px; border-radius: 8px; border-top-right-radius: 0; max-width: 90%; align-self: flex-end; box-shadow: 0 1px 1px rgba(0,0,0,0.1); font-size: 0.9rem; color: #111b21; position: relative; margin-bottom: 10px; word-wrap: break-word;}
+        .wa-bubble::before { content: ""; position: absolute; top: 0; right: -8px; width: 0; height: 0; border-top: 0px solid transparent; border-left: 10px solid #d9fdd3; border-bottom: 10px solid transparent; }
+        .wa-time { font-size: 0.65rem; color: #667781; float: right; margin-top: 5px; margin-left: 10px; }
+        .wa-status { font-size: 0.7rem; color: #53bdeb; margin-left: 3px; }
+        .wa-media-preview { max-width: 100%; border-radius: 6px; margin-bottom: 6px; display: none; }
+        .wa-file-preview { background: #e2e8f0; padding: 10px; border-radius: 6px; display: none; align-items: center; font-size: 0.8rem; font-weight: bold; margin-bottom: 6px;}
     </style>
 </head>
 <body>
     <div class="d-flex" id="wrapper">
         <div id="sidebar-wrapper">
-            <div class="sidebar-heading"><i class="fab fa-whatsapp"></i> WA Gateway</div>
-            <div class="list-group list-group-flush">
-                <div class="text-center p-3"><i class="fas fa-spinner fa-spin"></i> Loading...</div>
-            </div>
+            <div class="sidebar-heading"><img src="img/logo-sebar-pesan.png" width="200" title="logo sebarpesan" /></div>
+            <div class="list-group list-group-flush"><div class="text-center p-3"><i class="fas fa-spinner fa-spin"></i> Loading...</div></div>
         </div>
 
         <div id="page-content-wrapper">
@@ -61,8 +54,7 @@
                 <div class="ms-auto d-flex align-items-center gap-3">
                     <a href="pricing.html" class="text-decoration-none text-dark" title="Top Up Paket">
                         <div class="bg-light px-3 py-1 rounded-pill border hover-shadow">
-                            <i class="fas fa-coins text-warning me-1"></i> 
-                            <span id="userCredits" class="fw-bold">0</span> Credits
+                            <i class="fas fa-coins text-warning me-1"></i> <span id="userCredits" class="fw-bold">0</span> Credits
                         </div>
                     </a>
                     <a href="profile.html" class="fw-bold text-secondary text-decoration-none" title="Lihat Profil">
@@ -91,92 +83,90 @@
                                         <label class="btn btn-outline-primary" for="srcManual"><i class="fas fa-keyboard"></i> Manual</label>
 
                                         <input type="radio" class="btn-check" name="inputSource" id="srcLabel" autocomplete="off" onchange="toggleSource('label')">
-                                        <label class="btn btn-outline-primary" for="srcLabel"><i class="fas fa-tags"></i> Label / List</label>
+                                        <label class="btn btn-outline-primary" for="srcLabel"><i class="fas fa-tags"></i> List</label>
 
                                         <input type="radio" class="btn-check" name="inputSource" id="srcContact" autocomplete="off" onchange="toggleSource('contact')">
                                         <label class="btn btn-outline-primary" for="srcContact"><i class="fas fa-address-book"></i> Kontak</label>
                                         
                                         <input type="radio" class="btn-check" name="inputSource" id="srcCsv" autocomplete="off" onchange="toggleSource('csv')">
-                                        <label class="btn btn-outline-primary" for="srcCsv"><i class="fas fa-file-csv"></i> Upload CSV</label>
+                                        <label class="btn btn-outline-primary" for="srcCsv"><i class="fas fa-file-csv"></i> CSV</label>
                                     </div>
                                 </div>
 
                                 <div id="panelManual" class="source-panel mb-3">
-                                    <label class="form-label text-muted small">Masukkan nomor (satu per baris):</label>
-                                    <textarea id="blastNumbers" class="form-control" rows="5" placeholder="0812xxx&#10;0856xxx"></textarea>
+                                    <textarea id="blastNumbers" class="form-control" rows="3" placeholder="Masukkan nomor, contoh:&#10;0812xxx&#10;0856xxx"></textarea>
                                 </div>
 
                                 <div id="panelLabel" class="source-panel mb-3 d-none">
-                                    <label class="form-label text-muted small">Pilih List Kontak:</label>
-                                    <select id="labelSelect" class="form-select">
-                                        <option value="">-- Pilih Label --</option>
-                                    </select>
-                                    <div class="form-text">Pesan akan dikirim ke seluruh anggota label ini.</div>
+                                    <select id="labelSelect" class="form-select"><option value="">-- Pilih Label --</option></select>
                                 </div>
 
                                 <div id="panelContact" class="source-panel mb-3 d-none">
-                                    <label class="form-label text-muted small">Pilih Kontak:</label>
-                                    <div class="input-group mb-2">
-                                        <span class="input-group-text"><i class="fas fa-search"></i></span>
-                                        <input type="text" class="form-control form-control-sm" placeholder="Cari nama atau nomor..." onkeyup="filterContacts(this.value)">
-                                    </div>
-                                    
-                                    <div class="contact-list-container" id="contactListContainer">
-                                        <div class="text-center p-3 text-muted">Pilih akun pengirim terlebih dahulu</div>
-                                    </div>
-                                    
-                                    <div class="d-flex justify-content-between align-items-center mt-2 border-top pt-2">
-                                        <div>
-                                            <span class="badge bg-primary" id="selectedBadge">0</span> Kontak Dipilih
-                                            <button class="btn btn-link btn-sm text-danger text-decoration-none p-0 ms-2" onclick="clearSelection()" style="font-size: 12px;">(Reset)</button>
-                                        </div>
-                                        <div>
-                                            <a href="#" class="small text-decoration-none me-3" onclick="selectAllFiltered()">Pilih Tampil</a>
-                                        </div>
+                                    <div class="input-group mb-2"><span class="input-group-text"><i class="fas fa-search"></i></span><input type="text" class="form-control form-control-sm" placeholder="Cari nama/nomor..." onkeyup="filterContacts(this.value)"></div>
+                                    <div class="contact-list-container" id="contactListContainer"><div class="text-center p-3 text-muted">Pilih akun pengirim dulu</div></div>
+                                    <div class="d-flex justify-content-between mt-2">
+                                        <div><span class="badge bg-primary" id="selectedBadge">0</span> Dipilih <button class="btn btn-link btn-sm text-danger p-0 ms-2" onclick="clearSelection()">Reset</button></div>
+                                        <a href="#" class="small text-decoration-none" onclick="selectAllFiltered()">Pilih Tampil</a>
                                     </div>
                                 </div>
 
                                 <div id="panelCsv" class="source-panel mb-3 d-none">
-                                    <label class="form-label text-muted small">Upload File CSV:</label>
                                     <input type="file" accept=".csv" class="form-control" onchange="loadCSV(this)">
-                                    <div class="form-text">Format: nomor, pesan_opsional (baris pertama header diabaikan jika mau).</div>
                                 </div>
 
                                 <hr>
+                                <div class="mb-3">
+                                    <label class="form-label small fw-bold text-success"><i class="fas fa-photo-video"></i> Lampirkan Media (Opsional)</label>
+                                    <input type="file" id="blastMedia" class="form-control" accept="image/*,video/*,.pdf,.doc,.docx,.xls,.xlsx" onchange="renderPreview()">
+                                    <div class="form-text small">Gambar, Video, atau Dokumen.</div>
+                                </div>
 
                                 <div class="mb-3">
-                                    <label class="form-label">Isi Pesan</label>
-                                    <textarea id="blastMessage" class="form-control" rows="4" placeholder="Ketik pesan Anda disini..."></textarea>
+                                    <label class="form-label small fw-bold text-primary"><i class="fas fa-file-alt"></i> Gunakan Template (Opsional)</label>
+                                    <select id="templateSelect" class="form-select" onchange="applyTemplate('blastMessage')">
+                                        <option value="">-- Ketik pesan manual atau Pilih Template --</option>
+                                    </select>
+                                </div>
+
+                                <div class="mb-3">
+                                    <label class="form-label fw-bold">Isi Pesan</label>
+                                    <textarea id="blastMessage" class="form-control" rows="5" placeholder="Ketik pesan Anda disini..." onkeyup="renderPreview()"></textarea>
                                 </div>
                                 
-                                <div class="row g-3">
-                                    <div class="col-md-6">
-                                        <label class="form-label">Jadwal Kirim (Opsional)</label>
-                                        <div class="input-group">
-                                            <span class="input-group-text"><i class="fas fa-calendar-alt"></i></span>
-                                            <input type="text" id="scheduleTime" class="form-control bg-white" placeholder="Pilih Waktu..." readonly>
-                                            <button class="btn btn-outline-secondary" type="button" onclick="clearSchedule()">
-                                                <i class="fas fa-times"></i>
-                                            </button>
-                                        </div>
-                                    </div>
-                                    <div class="col-md-6">
-                                        <label class="form-label">Delay (ms)</label>
-                                        <select id="blastDelay" class="form-select">
-                                            <option value="5000">5 Detik (Cepat)</option>
-                                            <option value="7000" selected>7 Detik (Sedang)</option>
-                                            <option value="10000">10 Detik (Aman)</option>
-                                        </select>
+                                <div class="mb-3">
+                                    <label class="form-label fw-bold">Jadwal Kirim (Opsional)</label>
+                                    <div class="input-group">
+                                        <span class="input-group-text"><i class="fas fa-calendar-alt"></i></span>
+                                        <input type="text" id="scheduleTime" class="form-control bg-white" placeholder="Kosongkan untuk kirim sekarang" readonly>
+                                        <button class="btn btn-outline-danger" type="button" onclick="clearSchedule()"><i class="fas fa-times"></i></button>
                                     </div>
                                 </div>
                             </div>
                             <div class="card-footer bg-white text-end py-3">
-                                <button onclick="startBlast()" class="btn btn-success px-4"><i class="fas fa-paper-plane"></i> Mulai Blast</button>
+                                <button onclick="startBlast()" class="btn btn-success px-4 fw-bold"><i class="fas fa-paper-plane"></i> Jalankan Blast</button>
                             </div>
                         </div>
                     </div>
 
                     <div class="col-lg-5">
+                        
+                        <div class="card border-0 shadow-sm rounded-3 mb-4">
+                            <div class="card-header bg-white fw-bold py-3"><i class="fas fa-mobile-alt me-1 text-secondary"></i> Live Preview</div>
+                            <div class="card-body pt-0">
+                                <div class="wa-bg border">
+                                    <div class="text-center mb-3">
+                                        <span class="badge bg-white text-muted shadow-sm" style="font-size: 0.65rem;">HARI INI</span>
+                                    </div>
+                                    <div class="wa-bubble">
+                                        <img id="previewMediaImg" class="wa-media-preview" src="">
+                                        <div id="previewMediaDoc" class="wa-file-preview"><i class="fas fa-file-alt fa-2x text-danger me-2"></i> File Lampiran</div>
+                                        <span id="previewText">Mulai ketik pesan Anda...</span>
+                                        <div class="wa-time"><span id="previewTime">10:00</span> <i class="fas fa-check-double wa-status"></i></div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
                         <div class="card border-0 shadow-sm rounded-3 mb-4">
                             <div class="card-header bg-white fw-bold py-3">Status Pengiriman</div>
                             <div class="card-body text-center">
@@ -185,11 +175,6 @@
                                     <div id="progressBar" class="progress-bar progress-bar-striped progress-bar-animated bg-success" role="progressbar" style="width: 0%"></div>
                                 </div>
                                 <p id="progressText" class="fw-bold">0%</p>
-                                <div class="d-flex justify-content-center gap-2 mt-4">
-                                    <button onclick="pauseBlast()" class="btn btn-warning text-white"><i class="fas fa-pause"></i> Pause</button>
-                                    <button onclick="resumeBlast()" class="btn btn-primary"><i class="fas fa-play"></i> Resume</button>
-                                    <button onclick="stopBlast()" class="btn btn-danger"><i class="fas fa-stop"></i> Stop</button>
-                                </div>
                             </div>
                         </div>
                     </div>
@@ -208,285 +193,235 @@
         if (!token) location.href = '/';
 
         const socket = io(API);
-        
-        // --- GLOBAL VARIABLES ---
-        let allContacts = [];           // Menyimpan semua data kontak dari API
-        let displayedContacts = [];     // Menyimpan kontak yang sedang ditampilkan (hasil filter)
-        let selectedNumbers = new Set();// SET untuk menyimpan nomor unik yang dipilih (PERSISTENT)
+        let allContacts = [], displayedContacts = [], selectedNumbers = new Set();
         let currentSource = 'manual';
-        let fpInstance;
+        let fpInstance, globalTemplates = [];
+        let userPackageId = 1; // Default Free
 
-        // --- INIT & LOAD DATA ---
-        document.addEventListener('DOMContentLoaded', () => {
+        document.addEventListener('DOMContentLoaded', async () => {
             document.getElementById('userNameDisplay').innerText = localStorage.getItem('username') || 'Admin';
             document.getElementById('userCredits').innerText = localStorage.getItem('credits') || '0';
-            fpInstance = flatpickr("#scheduleTime", {
-                enableTime: true,
-                dateFormat: "Y-m-d H:i",
-                minDate: "today",
-                time_24hr: true,
-                locale: "id",
-                allowInput: false
-            });
+            fpInstance = flatpickr("#scheduleTime", { enableTime: true, dateFormat: "Y-m-d H:i", minDate: "today", time_24hr: true, locale: "id", allowInput: false });
+            
+            // Fetch Package ID untuk Logic Watermark
+            try {
+                // Asumsi ada endpoint untuk cek profil, atau abaikan jika error (default 1)
+                const profileRes = await fetch(`${API}/user/profile`, { headers: { Authorization: 'Bearer ' + token }});
+                if(profileRes.ok) {
+                    const profile = await profileRes.json();
+                    userPackageId = profile.package_id || 1;
+                }
+            } catch(e) {}
+
             loadAccounts();
             loadLabels();
+            loadTemplatesForDropdown();
+            renderPreview(); // Init preview
         });
 
-        function clearSchedule() {
-            fpInstance.clear();
+        // ==========================
+        // FUNGSI LIVE PREVIEW
+        // ==========================
+        function renderPreview() {
+            const textVal = document.getElementById('blastMessage').value;
+            const fileInput = document.getElementById('blastMedia');
+            const previewText = document.getElementById('previewText');
+            const previewImg = document.getElementById('previewMediaImg');
+            const previewDoc = document.getElementById('previewMediaDoc');
+            
+            // Render Text + Formatting
+            let text = textVal;
+            if (!text.trim() && fileInput.files.length === 0) {
+                previewText.innerHTML = 'Mulai ketik pesan Anda...';
+            } else {
+                text = text.replace(/\*(.*?)\*/g, '<b>$1</b>');
+                text = text.replace(/_(.*?)_/g, '<i>$1</i>');
+                text = text.replace(/~(.*?)~/g, '<s>$1</s>');
+                text = text.replace(/\n/g, '<br>');
+                text = text.replace(/\[nama\]/gi, '<span style="color:#0275d8; font-weight:bold;">Pelanggan</span>');
+                
+                // Tambah watermark jika Free Tier (Package 1)
+                if (userPackageId == 1) {
+                    text += `<br><br><small style="color:#667781;"><i>~ dikirim via <b>SebarPesan</b></i></small>`;
+                }
+                previewText.innerHTML = text;
+            }
+
+            // Render Media
+            previewImg.style.display = 'none';
+            previewDoc.style.display = 'none';
+
+            if (fileInput.files && fileInput.files[0]) {
+                const file = fileInput.files[0];
+                if (file.type.startsWith('image/') || file.type.startsWith('video/')) {
+                    const reader = new FileReader();
+                    reader.onload = function(e) {
+                        previewImg.src = e.target.result;
+                        previewImg.style.display = 'block';
+                    }
+                    reader.readAsDataURL(file);
+                } else {
+                    previewDoc.innerHTML = `<i class="fas fa-file-pdf fa-2x text-danger me-2"></i> ${file.name}`;
+                    previewDoc.style.display = 'flex';
+                }
+            }
+
+            // Set Waktu
+            const now = new Date();
+            document.getElementById('previewTime').innerText = now.getHours().toString().padStart(2, '0') + ':' + now.getMinutes().toString().padStart(2, '0');
+        }
+
+        // Listener untuk text & file
+        document.getElementById('blastMessage').addEventListener('input', renderPreview);
+
+        // ==========================
+        // FUNGSI LAINNYA (Accounts, Target, dll)
+        // ==========================
+        function clearSchedule() { fpInstance.clear(); }
+
+        async function loadTemplatesForDropdown() {
+            try {
+                const res = await fetch('/api/templates', { headers: { Authorization: `Bearer ${token}` } });
+                globalTemplates = await res.json();
+                const select = document.getElementById('templateSelect');
+                if (globalTemplates.length > 0) {
+                    globalTemplates.forEach(t => select.innerHTML += `<option value="${t.id}">${t.name}</option>`);
+                }
+            } catch (err) { }
+        }
+
+        function applyTemplate(targetTextAreaId) {
+            const id = document.getElementById('templateSelect').value;
+            const textarea = document.getElementById(targetTextAreaId);
+            if (!id) { textarea.value = ''; renderPreview(); return; }
+            
+            const t = globalTemplates.find(x => x.id == id);
+            if (t) {
+                let fullMsg = '';
+                if (t.header_type === 'text' && t.header) fullMsg += `*${t.header}*\n\n`; 
+                else if (t.header_type !== 'none' && t.header_type !== 'text' && t.header) fullMsg += `[Lampiran ${t.header_type.toUpperCase()}: ${t.header}]\n\n`;
+                fullMsg += t.message;
+                if (t.footer) fullMsg += `\n\n_${t.footer}_`; 
+                textarea.value = fullMsg;
+                renderPreview();
+            }
         }
 
         async function loadAccounts() {
-            try {
-                const res = await fetch(`${API}/wa/accounts`, { headers: { Authorization: 'Bearer ' + token } });
-                const data = await res.json();
-                const select = document.getElementById('blastAccount');
-                select.innerHTML = data.filter(a => a.status === 'ready').map(a => `<option value="${a.id}">${a.name}</option>`).join('');
-                if (!select.innerHTML) select.innerHTML = `<option disabled>Tidak ada akun READY</option>`;
-                
-                // Load contacts for the first account initially
-                if(data.length > 0) loadContactsForSelection();
-            } catch(e) { console.error(e); }
+            const res = await fetch(`${API}/wa/accounts`, { headers: { Authorization: 'Bearer ' + token } });
+            const data = await res.json();
+            const select = document.getElementById('blastAccount');
+            select.innerHTML = data.filter(a => a.status === 'ready').map(a => `<option value="${a.id}">${a.name}</option>`).join('');
+            if (!select.innerHTML) select.innerHTML = `<option disabled>Tidak ada akun READY</option>`;
+            if(data.length > 0) loadContactsForSelection();
         }
 
         async function loadLabels() {
-            try {
-                const res = await fetch(`${API}/wa/labels`, { headers: { Authorization: 'Bearer ' + token } });
-                const data = await res.json();
-                const select = document.getElementById('labelSelect');
-                if (data.length > 0) {
-                    select.innerHTML = '<option value="">-- Pilih Label --</option>' + data.map(l => `<option value="${l.id}">${l.name}</option>`).join('');
-                } else {
-                    select.innerHTML = '<option value="">Belum ada list kontak</option>';
-                }
-            } catch(e) { console.error(e); }
+            const res = await fetch(`${API}/wa/labels`, { headers: { Authorization: 'Bearer ' + token } });
+            const data = await res.json();
+            document.getElementById('labelSelect').innerHTML = '<option value="">-- Pilih Label --</option>' + data.map(l => `<option value="${l.id}">${l.name}</option>`).join('');
         }
 
         async function loadContactsForSelection() {
-            const accountId = document.getElementById('blastAccount').value;
-            const container = document.getElementById('contactListContainer');
-            if(!accountId) return;
-
-            container.innerHTML = '<div class="text-center p-3"><div class="spinner-border spinner-border-sm"></div> Loading...</div>';
-
+            const accId = document.getElementById('blastAccount').value;
+            if(!accId) return;
             try {
-                const res = await fetch(`${API}/wa/contacts/${accountId}`, { headers: { Authorization: 'Bearer ' + token } });
-                const data = await res.json();
-                
-                // Simpan data mentah
-                allContacts = data.filter(c => c.type !== 'group'); 
-                
-                // Render semua kontak awal
+                const res = await fetch(`${API}/wa/contacts/${accId}`, { headers: { Authorization: 'Bearer ' + token } });
+                allContacts = (await res.json()).filter(c => c.type !== 'group'); 
                 renderContactList(allContacts);
-            } catch(e) { 
-                container.innerHTML = '<div class="text-center text-danger p-3">Gagal memuat kontak</div>';
-            }
+            } catch(e) {}
         }
 
-        // --- FUNGSI RENDER KONTAK (DIPERBAIKI) ---
         function renderContactList(contacts) {
-            displayedContacts = contacts; // Simpan apa yang sedang ditampilkan untuk fitur 'Select All Filtered'
+            displayedContacts = contacts; 
             const container = document.getElementById('contactListContainer');
-            
-            if(contacts.length === 0) {
-                container.innerHTML = '<div class="text-center p-3 text-muted">Tidak ada kontak ditemukan</div>';
-                return;
-            }
-
-            // Generate HTML dengan mengecek status checked dari SET
-            container.innerHTML = contacts.map(c => {
-                const isChecked = selectedNumbers.has(c.number) ? 'checked' : '';
-                const activeClass = selectedNumbers.has(c.number) ? 'selected' : '';
-                
-                return `
-                <div class="contact-item ${activeClass}" onclick="toggleRow('${c.number}')">
+            container.innerHTML = contacts.map(c => `
+                <div class="contact-item ${selectedNumbers.has(c.number)?'selected':''}" onclick="toggleRow('${c.number}')">
                     <div class="form-check pointer-event-none">
-                        <input class="form-check-input contact-chk" type="checkbox" value="${c.number}" 
-                            id="chk_${c.number}" ${isChecked} 
-                            onchange="toggleSelection('${c.number}', this.checked); event.stopPropagation();">
-                        <label class="form-check-label w-100" for="chk_${c.number}" style="cursor:pointer">
-                            <strong>${c.name || c.pushname || 'Tanpa Nama'}</strong>
-                            <div class="small text-muted">${c.number}</div>
-                        </label>
+                        <input class="form-check-input contact-chk" type="checkbox" value="${c.number}" id="chk_${c.number}" ${selectedNumbers.has(c.number)?'checked':''} onchange="toggleSelection('${c.number}', this.checked); event.stopPropagation();">
+                        <label class="form-check-label w-100"><strong>${c.name || c.pushname || 'Tanpa Nama'}</strong><div class="small text-muted">${c.number}</div></label>
                     </div>
                 </div>
-            `}).join('');
-            
-            updateUIIndicator();
-        }
-
-        // --- LOGIKA SELEKSI (PENTING) ---
-        
-        // 1. Toggle per Item (saat checkbox diklik)
-        function toggleSelection(number, isChecked) {
-            if (isChecked) {
-                selectedNumbers.add(number);
-            } else {
-                selectedNumbers.delete(number);
-            }
-            updateUIIndicator();
-            
-            // Update visual row background (optional UX enhancement)
-            const checkbox = document.getElementById(`chk_${number}`);
-            if(checkbox) {
-                const row = checkbox.closest('.contact-item');
-                if(isChecked) row.classList.add('selected'); 
-                else row.classList.remove('selected');
-            }
-        }
-
-        // 2. Klik Baris untuk Centang
-        function toggleRow(number) {
-            const checkbox = document.getElementById(`chk_${number}`);
-            checkbox.checked = !checkbox.checked;
-            toggleSelection(number, checkbox.checked);
-        }
-
-        // 3. Select All (Hanya yang sedang TAMPIL / Terfilter)
-        function selectAllFiltered() {
-            displayedContacts.forEach(c => selectedNumbers.add(c.number));
-            renderContactList(displayedContacts); // Re-render untuk update UI
-        }
-
-        // 4. Clear All Selection
-        function clearSelection() {
-            selectedNumbers.clear();
-            renderContactList(displayedContacts); // Re-render
-        }
-
-        // 5. Update Indikator Jumlah
-        function updateUIIndicator() {
+            `).join('');
             document.getElementById('selectedBadge').innerText = selectedNumbers.size;
         }
 
-        // 6. Filter Pencarian
-        function filterContacts(keyword) {
-            const lower = keyword.toLowerCase();
-            const filtered = allContacts.filter(c => 
-                (c.name || '').toLowerCase().includes(lower) || 
-                c.number.includes(lower) || 
-                (c.pushname || '').toLowerCase().includes(lower)
-            );
-            renderContactList(filtered);
-        }
+        function toggleSelection(num, isChecked) { isChecked ? selectedNumbers.add(num) : selectedNumbers.delete(num); document.getElementById('selectedBadge').innerText = selectedNumbers.size; const cb = document.getElementById(`chk_${num}`); if(cb) { const r = cb.closest('.contact-item'); isChecked?r.classList.add('selected'):r.classList.remove('selected'); } }
+        function toggleRow(num) { const cb = document.getElementById(`chk_${num}`); cb.checked = !cb.checked; toggleSelection(num, cb.checked); }
+        function selectAllFiltered() { displayedContacts.forEach(c => selectedNumbers.add(c.number)); renderContactList(displayedContacts); }
+        function clearSelection() { selectedNumbers.clear(); renderContactList(displayedContacts); }
+        function filterContacts(k) { const low = k.toLowerCase(); renderContactList(allContacts.filter(c => (c.name||'').toLowerCase().includes(low) || c.number.includes(low))); }
+        function toggleSource(src) { currentSource = src; document.querySelectorAll('.source-panel').forEach(el => el.classList.add('d-none')); document.getElementById(src === 'manual' ? 'panelManual' : src === 'csv' ? 'panelCsv' : src === 'label' ? 'panelLabel' : 'panelContact').classList.remove('d-none'); }
+        function loadCSV(input) { const r = new FileReader(); r.onload = e => { window.csvNumbers = e.target.result.split('\n').map(r => r.split(',')[0]?.trim()).filter(Boolean); Swal.fire('Info', `Berhasil memuat ${window.csvNumbers.length} nomor`, 'success'); }; r.readAsText(input.files[0]); }
 
-        // --- UI INTERACTION LAINNYA ---
-        function toggleSource(source) {
-            currentSource = source;
-            document.querySelectorAll('.source-panel').forEach(el => el.classList.add('d-none'));
-            
-            if(source === 'manual') document.getElementById('panelManual').classList.remove('d-none');
-            else if(source === 'csv') document.getElementById('panelCsv').classList.remove('d-none');
-            else if(source === 'label') document.getElementById('panelLabel').classList.remove('d-none');
-            else if(source === 'contact') document.getElementById('panelContact').classList.remove('d-none');
-        }
-
-        function loadCSV(input) {
-            const reader = new FileReader();
-            reader.onload = e => {
-                const rows = e.target.result.split('\n');
-                const numbers = [], messages = [];
-                rows.forEach(r => {
-                    const cols = r.split(',');
-                    if (cols[0]) { numbers.push(cols[0].trim()); messages.push(cols[1]?.trim() || null); }
-                });
-                window.csvNumbers = numbers; window.csvMessages = messages;
-                Swal.fire('Info', `Berhasil memuat ${numbers.length} nomor dari CSV`, 'success');
-            };
-            reader.readAsText(input.files[0]);
-        }
-
-        // --- MAIN BLAST FUNCTION (UPDATED) ---
+        // ==========================
+        // EKSEKUSI BLAST (FORM DATA)
+        // ==========================
         async function startBlast() {
             const accountId = document.getElementById('blastAccount').value;
             const message = document.getElementById('blastMessage').value;
-            const delay = parseInt(document.getElementById('blastDelay').value, 10);
             const scheduleTime = document.getElementById('scheduleTime').value;
+            const mediaFile = document.getElementById('blastMedia').files[0];
 
-            // 1. GATHER NUMBERS BASED ON SOURCE
             let numbers = [];
-
-            if (currentSource === 'manual') {
-                numbers = document.getElementById('blastNumbers').value.split('\n').map(n => n.trim()).filter(Boolean);
-            } 
-            else if (currentSource === 'csv') {
-                numbers = window.csvNumbers || [];
-            } 
-            else if (currentSource === 'contact') {
-                // AMBIL DARI SET, BUKAN DARI DOM
-                numbers = Array.from(selectedNumbers);
-            } 
+            if (currentSource === 'manual') numbers = document.getElementById('blastNumbers').value.split('\n').map(n => n.trim()).filter(Boolean);
+            else if (currentSource === 'csv') numbers = window.csvNumbers || [];
+            else if (currentSource === 'contact') numbers = Array.from(selectedNumbers);
             else if (currentSource === 'label') {
-                const labelId = document.getElementById('labelSelect').value;
-                if (!labelId) { Swal.fire('Error', 'Pilih label terlebih dahulu', 'error'); return; }
-                
-                try {
-                    document.getElementById('blastStatus').innerText = '🔄 Mengambil data label...';
-                    const res = await fetch(`${API}/wa/labels/${labelId}/members`, { headers: { Authorization: 'Bearer ' + token } });
-                    const members = await res.json();
-                    numbers = members.map(m => m.contact_number);
-                } catch(e) {
-                    Swal.fire('Error', 'Gagal mengambil data label', 'error'); return;
-                }
+                const lid = document.getElementById('labelSelect').value;
+                if (!lid) return Swal.fire('Error', 'Pilih label', 'error');
+                const res = await fetch(`${API}/wa/labels/${lid}/members`, { headers: { Authorization: 'Bearer ' + token } });
+                numbers = (await res.json()).map(m => m.contact_number);
             }
 
-            // 2. VALIDATION
-            if (!accountId || !numbers.length || !message) { 
-                Swal.fire({ icon: 'warning', title: 'Data Kurang', text: `Mohon lengkapi data. Total Nomor: ${numbers.length}` });
-                return; 
+            if (!accountId || !numbers.length || (!message && !mediaFile)) { 
+                return Swal.fire('Warning', 'Lengkapi data, pesan atau file media wajib diisi', 'warning'); 
             }
 
-            // 3. SCHEDULED SEND LOGIC
+            // PERBAIKAN: Gunakan FormData karena ada file upload
+            const formData = new FormData();
+            formData.append('accountId', accountId);
+            formData.append('numbers', JSON.stringify(numbers)); // Harus stringify array
+            formData.append('message', message);
+            if (mediaFile) formData.append('media', mediaFile);
+
+            // JIKA TERJADWAL
             if (scheduleTime) {
-                const scheduledDate = new Date(scheduleTime);
-                const now = new Date();
-                if (scheduledDate <= now) { Swal.fire('Error', 'Waktu jadwal harus lebih besar dari sekarang', 'error'); return; }
+                if (new Date(scheduleTime) <= new Date()) return Swal.fire('Error', 'Waktu harus > sekarang', 'error');
+                formData.append('scheduleTime', scheduleTime);
 
                 document.getElementById('blastStatus').innerText = '📅 Menyimpan Jadwal...';
                 try {
                     const res = await fetch(`${API}/wa/blast/schedule`, {
                         method: 'POST',
-                        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
-                        body: JSON.stringify({ accountId, numbers, message, scheduleTime, delay })
+                        headers: { Authorization: 'Bearer ' + token }, // Jangan set Content-Type untuk FormData
+                        body: formData
                     });
-                    const data = await res.json();
                     if (res.ok) {
-                        Swal.fire('Sukses', 'Pesan berhasil dijadwalkan!', 'success');
-                        document.getElementById('blastStatus').innerText = `✅ Terjadwal: ${scheduleTime}`;
-                        setTimeout(() => { window.location.href = 'scheduled_blasts.html'; }, 1000);
-                    } else { throw new Error(data.message); }
-                } catch (e) { Swal.fire('Gagal', e.message || 'Error', 'error'); }
+                        Swal.fire('Sukses', 'Pesan dijadwalkan!', 'success');
+                        setTimeout(() => location.href = 'scheduled_blasts.html', 1000);
+                    } else throw new Error((await res.json()).message);
+                } catch (e) { Swal.fire('Gagal', e.message, 'error'); }
                 return;
             }
 
-            // 4. IMMEDIATE SEND LOGIC
-            const startSend = async () => {
-                document.getElementById('blastStatus').innerText = '⏳ Memproses...';
-                try {
-                    const res = await fetch(`${API}/wa/blast/${accountId}`, {
-                        method: 'POST',
-                        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
-                        body: JSON.stringify({ numbers, message, delay })
-                    });
-                    const data = await res.json();
-                    if (!res.ok) {
-                        document.getElementById('blastStatus').innerText = '❌ Gagal';
-                        Swal.fire({ icon: 'error', title: 'Error', text: data.message });
-                        return;
-                    }
-                    document.getElementById('blastStatus').innerText = '🚀 Mengirim...';
-                } catch (e) {
-                    Swal.fire({ icon: 'error', title: 'Error', text: 'Gagal koneksi server' });
-                }
-            };
-           
-            startSend();
+            // JIKA INSTAN
+            document.getElementById('blastStatus').innerText = '⏳ Memproses...';
+            try {
+                const res = await fetch(`${API}/wa/blast/${accountId}`, {
+                    method: 'POST',
+                    headers: { Authorization: 'Bearer ' + token },
+                    body: formData
+                });
+                if (!res.ok) throw new Error((await res.json()).message);
+                document.getElementById('blastStatus').innerText = '🚀 Mengirim...';
+            } catch (e) { Swal.fire('Error', e.message, 'error'); }
         }
 
         socket.on('wa:blast-progress', data => {
-            const percent = Math.round((data.index / data.total) * 100);
-            document.getElementById('progressBar').style.width = percent + '%';
-            document.getElementById('progressText').innerText = `${percent}% (${data.index}/${data.total})`;
+            const p = Math.round((data.index / data.total) * 100);
+            document.getElementById('progressBar').style.width = p + '%';
+            document.getElementById('progressText').innerText = `${p}% (${data.index}/${data.total})`;
             document.getElementById('blastStatus').innerText = `📨 Mengirim ke: ${data.number}`;
         });
 

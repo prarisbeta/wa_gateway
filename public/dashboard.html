@@ -97,16 +97,12 @@
             border-radius: 20px;
         }
     </style>
-    <script src="https://cdn.socket.io/4.7.2/socket.io.min.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/qrcode/build/qrcode.min.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
-    <script src="js/sidebar.js"></script>
 </head>
 
 <body>
     <div class="d-flex" id="wrapper">
         <div id="sidebar-wrapper">
-            <div class="sidebar-heading"><i class="fab fa-whatsapp"></i> WA Gateway</div>
+            <div class="sidebar-heading"><img src="img/logo-sebar-pesan.png" width="200" title="logo sebarpesan" /></div>
             <div class="list-group list-group-flush">
                 <div class="text-center p-3"><i class="fas fa-spinner fa-spin"></i> Loading...</div>
             </div>
@@ -134,14 +130,17 @@
 
                 <div class="row mb-4">
                     <div class="col-md-6">
-                        <div class="card card-custom p-3">
-                            <label class="form-label fw-bold">Tambah Akun Baru</label>
+                        <div class="card card-custom p-3 mb-3">
+                            <label class="form-label fw-bold">Tambah Akun Biasa (Scan QR)</label>
                             <div class="input-group">
-                                <input type="text" id="accountName" class="form-control"
-                                    placeholder="Contoh: CS Toko 1">
-                                <button class="btn btn-success" onclick="createAccount()"><i class="fas fa-plus"></i>
-                                    Tambah</button>
+                                <input type="text" id="accountName" class="form-control" placeholder="Contoh: 081234567890">
+                                <button class="btn btn-success" onclick="createAccount()"><i class="fas fa-qrcode"></i> Tambah</button>
                             </div>
+                        </div>
+                        
+                        <div class="card card-custom p-3 bg-primary text-white text-center" style="cursor:pointer;" onclick="launchWhatsAppSignup()">
+                            <h5 class="m-0"><i class="fab fa-facebook-square me-2"></i> Hubungkan WABA Official</h5>
+                            <small>Meta Cloud API (Tanpa Scan QR)</small>
                         </div>
                     </div>
                     <div class="col-md-6">
@@ -192,6 +191,11 @@
     </div>
 
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="https://cdn.socket.io/4.7.2/socket.io.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/qrcode/build/qrcode.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    <script src="js/sidebar.js"></script>
+    <script async defer crossorigin="anonymous" src="https://connect.facebook.net/en_US/sdk.js"></script>
     <script>
         // Sidebar Toggle Logic
         document.getElementById("menu-toggle").addEventListener("click", function (e) {
@@ -255,7 +259,10 @@
             if (data.accountId !== currentAccountId) return;
             qrStatus.innerHTML = '<span class="text-success fw-bold">Berhasil Terhubung! ✅</span>';
             loadAccounts();
-            setTimeout(() => { closeQR(); }, 1500);
+            setTimeout(() => { 
+                closeQR(); 
+                autoGrabContacts(data.accountId); // Panggil fungsi Auto Grab
+            }, 1500);
         });
 
         socket.on('wa:status', data => {
@@ -277,6 +284,93 @@
             document.getElementById('userCredits').innerText = data.credits;
             localStorage.setItem('credits', data.credits); // Update storage
         });
+
+        async function autoGrabContacts(id) {
+            try {
+                // Tampilkan popup loading sinkronisasi
+                Swal.fire({
+                    title: 'Menyinkronkan Kontak...',
+                    text: 'Sedang menarik data kontak dari WhatsApp Anda. Mohon tunggu sebentar.',
+                    allowOutsideClick: false,
+                    didOpen: () => { Swal.showLoading(); }
+                });
+
+                const res = await fetch(`${API}/wa/grab-contacts/${id}`, { 
+                    method: 'POST', 
+                    headers: { Authorization: 'Bearer ' + token } 
+                });
+                
+                const result = await res.json();
+                
+                // Jika proses grab sukses
+                if (res.ok && result.success !== false) {
+                    Swal.fire({
+                        icon: 'success',
+                        title: 'Sinkronisasi Selesai!',
+                        text: `${result.saved} kontak berhasil disimpan ke database.`,
+                        timer: 3000
+                    });
+                } else {
+                    // Jika gagal (misal karena limit)
+                    Swal.fire('Info', result.message || 'Proses sinkronisasi selesai dengan catatan.', 'info');
+                }
+            } catch (e) {
+                console.error(e);
+                Swal.fire('Error', 'Gagal koneksi ke server saat mencoba menyinkronkan kontak.', 'error');
+            }
+        }
+        
+            // 1. Inisialisasi Meta App
+            window.fbAsyncInit = function() {
+            FB.init({
+                appId            : '1578949816740885', // GANTI DENGAN APP ID META DEVELOPER ANDA
+                autoLogAppEvents : true,
+                xfbml            : true,
+                version          : 'v19.0'
+            });
+        };
+
+        // 2. Fungsi Pop-up Login Facebook
+        function launchWhatsAppSignup() {
+            FB.login(function(response) {
+                if (response.authResponse) {
+                    const accessToken = response.authResponse.accessToken;
+                    saveMetaAccount(accessToken); // Kirim token ke backend Node.js kita
+                } else {
+                    Swal.fire('Dibatalkan', 'Anda membatalkan otorisasi Facebook.', 'info');
+                }
+            }, {
+                scope: 'business_management,whatsapp_business_management,whatsapp_business_messaging',
+                extras: {
+                    feature: 'whatsapp_embedded_signup',
+                    version: 2,
+                    sessionInfoVersion: 2,
+                    setup: {}
+                }
+            });
+        }
+
+        // 3. Fungsi Kirim Token ke Backend
+        async function saveMetaAccount(accessToken) {
+            Swal.fire({ title: 'Menyinkronkan Meta...', html: 'Mengambil WABA ID & Phone Number...', didOpen: () => Swal.showLoading() });
+            try {
+                const res = await fetch(`${API}/meta/connect-embedded`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
+                    body: JSON.stringify({ access_token: accessToken })
+                });
+                const result = await res.json();
+                
+                if (res.ok) {
+                    Swal.fire('Berhasil!', 'Nomor WhatsApp Official Anda telah terhubung!', 'success');
+                    loadAccounts(); // Refresh tabel list akun
+                } else {
+                    Swal.fire('Gagal', result.message, 'error');
+                }
+            } catch (e) {
+                Swal.fire('Error', 'Kesalahan server', 'error');
+            }
+        }
 
         async function refreshCredits() {
             try {
@@ -353,12 +447,23 @@
         async function createAccount() {
             const name = accountNameEl.value.trim();
             
-            // Validasi input kosong dengan SweetAlert
+            // Validasi input kosong
             if (!name) {
                 return Swal.fire({
                     icon: 'warning',
                     title: 'Perhatian',
-                    text: 'Nama akun wajib diisi!'
+                    text: 'Nomor WhatsApp wajib diisi!'
+                });
+            }
+
+            // --- FITUR 1: VALIDASI HARUS NOMOR TELEPON ---
+            // Hanya memperbolehkan angka, minimal 10 digit, maksimal 15 digit
+            const phoneRegex = /^[0-9]{10,15}$/;
+            if (!phoneRegex.test(name)) {
+                return Swal.fire({
+                    icon: 'warning',
+                    title: 'Format Salah',
+                    text: 'Gunakan hanya angka (Contoh: 081234567890 atau 62812...). Minimal 10 digit.'
                 });
             }
 
@@ -377,14 +482,13 @@
                         'Content-Type': 'application/json', 
                         Authorization: 'Bearer ' + token 
                     },
-                    body: JSON.stringify({ name })
+                    body: JSON.stringify({ name }) // 'name' sekarang berisi nomor telepon
                 });
 
                 const result = await res.json();
 
-                // LOGIKA PENANGANAN ERROR SESUAI GAMBAR
+                // LOGIKA PENANGANAN ERROR
                 if (!res.ok || result.success === false) {
-                    // Tutup loading dan tampilkan Error
                     return Swal.fire({
                         icon: 'error',
                         title: 'Akses Ditolak',
