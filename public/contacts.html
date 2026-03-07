@@ -106,6 +106,9 @@
                                 <button onclick="openGroupModal()" class="btn btn-primary" id="btnBulkGroup" disabled>
                                     <i class="fas fa-folder-plus"></i> Add to List Group
                                 </button>
+                                <button class="btn btn-info text-white" onclick="openAddManualModal()">
+                                    <i class="fas fa-user-plus me-1"></i> Kontak
+                                </button>
                                  <button class="btn btn-success" onclick="exportContacts()">
                                     <i class="fas fa-file-excel me-1"></i> Export Excel
                                 </button>
@@ -150,7 +153,7 @@
         </div>
     </div>
 
-    <div class="modal fade" id="groupModal" tabindex="-1">
+    <div class="modal fade" id="groupModal">
         <div class="modal-dialog">
             <div class="modal-content">
                 <div class="modal-header">
@@ -176,7 +179,35 @@
         </div>
     </div>
 
-    <div class="modal fade" id="manageListModal" tabindex="-1">
+    <div class="modal fade" id="addManualModal" tabindex="-1">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+                <div class="modal-header bg-light">
+                    <h5 class="modal-title"><i class="fas fa-user-plus me-2"></i>Tambah Kontak Baru</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <form id="addManualForm">
+                        <div class="mb-3">
+                            <label class="form-label fw-bold">Nama Kontak</label>
+                            <input type="text" class="form-control" id="manualName" required placeholder="Contoh: Budi Susanto">
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label fw-bold">Nomor WhatsApp</label>
+                            <input type="number" class="form-control" id="manualNumber" required placeholder="Contoh: 628123456789">
+                            <div class="form-text text-muted">Gunakan awalan 62 tanpa tanda + atau spasi.</div>
+                        </div>
+                    </form>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Batal</button>
+                    <button type="button" class="btn btn-primary" onclick="saveManualContact()">Simpan Kontak</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal fade" id="manageListModal">
         <div class="modal-dialog modal-lg">
             <div class="modal-content">
                 <div class="modal-header bg-light">
@@ -238,6 +269,7 @@
         let currentManageLabelId = null;
         const itemsPerPage = 10;    // Jumlah item per halaman
         let groupModal;
+        let addManualModal;
 
         document.addEventListener('DOMContentLoaded', () => {
             const username = localStorage.getItem('username') || 'Admin';
@@ -246,6 +278,7 @@
             document.getElementById('userCredits').innerText = credits;
             groupModal = new bootstrap.Modal(document.getElementById('groupModal'));
             manageListModal = new bootstrap.Modal(document.getElementById('manageListModal'));
+            addManualModal = new bootstrap.Modal(document.getElementById('addManualModal'));
             loadAccounts();
         });
 
@@ -359,6 +392,65 @@
                 document.getElementById('memberListBody').innerHTML = '<tr><td colspan="4" class="text-center text-danger">Gagal memuat data</td></tr>';
             } finally {
                 document.getElementById('memberLoading').classList.add('d-none');
+            }
+        }
+
+        // --- FITUR TAMBAH KONTAK MANUAL ---
+        function openAddManualModal() {
+            const accountId = document.getElementById('accountSelect').value;
+            if (!accountId) {
+                return Swal.fire('Perhatian', 'Silakan pilih Akun WA di menu dropdown terlebih dahulu!', 'warning');
+            }
+            document.getElementById('manualName').value = '';
+            document.getElementById('manualNumber').value = '';
+            addManualModal.show();
+        }
+
+        async function saveManualContact() {
+            const accountId = document.getElementById('accountSelect').value;
+            const name = document.getElementById('manualName').value.trim();
+            const number = document.getElementById('manualNumber').value.trim();
+
+            if (!name || !number) {
+                return Swal.fire('Peringatan', 'Nama dan Nomor wajib diisi!', 'warning');
+            }
+
+            Swal.fire({ title: 'Menyimpan...', didOpen: () => Swal.showLoading() });
+
+            // Bersihkan format nomor
+            let cleanNumber = number.replace(/\D/g, '');
+            if (cleanNumber.startsWith('08')) cleanNumber = '62' + cleanNumber.substring(1);
+
+            try {
+                // Kita gunakan ulang endpoint Import API yang sudah ada
+                const res = await fetch(`${API}/wa/contacts/import`, {
+                    method: 'POST',
+                    headers: { 
+                        'Content-Type': 'application/json', 
+                        Authorization: 'Bearer ' + token 
+                    },
+                    body: JSON.stringify({ 
+                        contacts: [{
+                            name: name,
+                            number: cleanNumber,
+                            pushname: '',
+                            type: 'user',
+                            account_id: accountId
+                        }] 
+                    })
+                });
+                
+                const data = await res.json();
+                if (res.ok && data.success) {
+                    addManualModal.hide();
+                    Swal.fire('Sukses', 'Kontak berhasil ditambahkan!', 'success');
+                    loadContacts(); // Refresh tabel secara otomatis
+                } else {
+                    Swal.fire('Gagal', data.message || 'Gagal menyimpan kontak', 'error');
+                }
+            } catch (err) {
+                console.error(err);
+                Swal.fire('Error', 'Terjadi kesalahan koneksi server', 'error');
             }
         }
 
@@ -688,12 +780,12 @@
                     iconClass = 'fa-tags';
                 }
 
-                const displayName = c.name || c.pushname || '<em class="text-muted">Tanpa Nama</em>'; 
+                const displayName = c.name || c.pushname || c.number; 
                 
                 let actionButtons = '';
                 if (c.type === 'label') {
                     actionButtons = `
-                    <button class="btn btn-outline-warning btn-sm action-btn me-1" onclick="editLabel('${c.number}', '${c.name}')" title="Ubah Nama List">
+                        <button class="btn btn-outline-warning btn-sm action-btn me-1" onclick="editLabel('${c.number}', '${c.name}')" title="Ubah Nama List">
                             <i class="fas fa-pencil-alt"></i>
                         </button>
                         <button class="btn btn-outline-primary btn-sm action-btn me-1" onclick="openManageList('${c.number}', '${c.name}')" title="Kelola Anggota">
@@ -704,7 +796,15 @@
                         </button>
                     `;                    
                 } else {
+                    // FITUR BARU: Tambahkan tombol Grab Member jika tipenya adalah grup
+                    const grabMemberBtn = c.type === 'group' ? `
+                        <button class="btn btn-outline-info btn-sm action-btn me-1" onclick="grabGroupMembers('${c.number}', '${c.name.replace(/'/g, "\\'")}')" title="Ekstrak Semua Anggota Grup">
+                            <i class="fas fa-user-plus"></i>
+                        </button>
+                    ` : '';
+
                     actionButtons = `
+                        ${grabMemberBtn}
                         <button class="btn btn-outline-success btn-sm action-btn me-1" onclick="sendMessage('${c.number}', '${document.getElementById('accountSelect').value}')" title="Chat">
                             <i class="fas fa-comment"></i>
                         </button>
@@ -780,6 +880,65 @@
             renderPagination();
         }
 
+        async function grabGroupMembers(groupId, groupName) {
+            const accountId = document.getElementById('accountSelect').value;
+            if (!accountId) return Swal.fire('Error', 'Pilih akun sumber terlebih dahulu', 'error');
+
+            const result = await Swal.fire({
+                title: 'Ekstrak Anggota Grup?',
+                html: `Sistem akan mengambil semua nomor dari grup:<br><b>${groupName}</b><br><br><small class="text-muted">Proses ini mungkin memakan waktu beberapa detik tergantung jumlah anggota.</small>`,
+                icon: 'question',
+                showCancelButton: true,
+                confirmButtonColor: '#00a884',
+                cancelButtonColor: '#d33',
+                confirmButtonText: 'Ya, Ambil Nomor!'
+            });
+
+            if (!result.isConfirmed) return;
+
+            Swal.fire({ 
+                title: 'Mengekstrak Kontak...', 
+                html: 'Menghubungi WhatsApp dan menarik data anggota grup. Mohon tunggu.',
+                allowOutsideClick: false,
+                didOpen: () => Swal.showLoading() 
+            });
+
+            try {
+                const res = await fetch(`${API}/wa/grab-group-members/${accountId}`, {
+                    method: 'POST',
+                    headers: { 
+                        'Content-Type': 'application/json',
+                        Authorization: 'Bearer ' + token 
+                    },
+                    body: JSON.stringify({ groupId: groupId })
+                });
+
+                const data = await res.json();
+
+                if (res.ok && data.success) {
+                    Swal.fire({
+                        title: 'Selesai!',
+                        html: `
+                            ${data.message}<br><br>
+                            <b>Ditemukan:</b> ${data.total_found} kontak<br>
+                            <b>Tersimpan:</b> ${data.saved} kontak ke database<br>
+                            <small class="text-muted">${data.note || ''}</small>
+                        `,
+                        icon: 'success'
+                    }).then(() => {
+                        // Jika berhasil, pindahkan tampilan ke tab Personal
+                        document.getElementById('searchInput').value = '';
+                        switchTab('user');
+                    });
+                } else {
+                    Swal.fire('Gagal', data.message || 'Gagal mengekstrak kontak', 'error');
+                }
+            } catch (e) {
+                console.error(e);
+                Swal.fire('Error', 'Terjadi kesalahan koneksi', 'error');
+            }
+        }
+
         async function editLabel(id, currentName) {
             const { value: newName } = await Swal.fire({
                 title: 'Ubah nama List',
@@ -849,15 +1008,45 @@
         async function deleteContact(number) {
             const result = await Swal.fire({
                 title: 'Hapus kontak ini?',
-                text: "Data kontak akan dihapus dari daftar.",
-                icon: 'question',
+                text: "Data kontak akan dihapus secara permanen dari daftar Anda.",
+                icon: 'warning',
                 showCancelButton: true,
                 confirmButtonColor: '#d33',
-                confirmButtonText: 'Hapus'
+                cancelButtonColor: '#3085d6',
+                confirmButtonText: 'Ya, Hapus!',
+                cancelButtonText: 'Batal'
             });
 
             if(!result.isConfirmed) return;
-            Swal.fire('Info', 'Fitur delete per item belum tersedia di API Backend. Gunakan Cleanup untuk menghapus massal.', 'info');
+
+            // Ambil account ID yang sedang aktif dipilih di dropdown
+            const accountId = document.getElementById('accountSelect').value;
+            
+            if (!accountId) {
+                return Swal.fire('Error', 'Silakan pilih akun WhatsApp terlebih dahulu', 'error');
+            }
+
+            Swal.fire({ title: 'Menghapus...', didOpen: () => Swal.showLoading() });
+
+            try {
+                // Tembak ke endpoint API yang baru kita buat
+                const res = await fetch(`${API}/wa/contacts/${accountId}/${number}`, { 
+                    method: 'DELETE', 
+                    headers: { Authorization: 'Bearer ' + token } 
+                });
+                
+                const data = await res.json();
+                
+                if (res.ok && data.success) {
+                    Swal.fire('Terhapus!', 'Kontak berhasil dihapus.', 'success');
+                    loadContacts(); // Refresh tabel secara otomatis
+                } else {
+                    Swal.fire('Gagal', data.message || 'Gagal menghapus kontak', 'error');
+                }
+            } catch(e) { 
+                console.error(e);
+                Swal.fire('Error', 'Terjadi kesalahan koneksi server', 'error'); 
+            }
         }
 
         // --- 6. CHECKBOX & BULK ACTIONS ---
@@ -883,12 +1072,16 @@
         }
 
         async function createLabel() {
+            // 1. Sembunyikan modal Bootstrap sementara agar kursor tidak "dicuri"
+            groupModal.hide();
+
             const { value: name } = await Swal.fire({
                 title: 'Buat List Baru',
                 input: 'text',
                 inputLabel: 'Nama List',
                 inputPlaceholder: 'Contoh: Pelanggan VIP',
                 showCancelButton: true,
+                confirmButtonColor: '#00a884',
                 inputValidator: (value) => {
                     if (!value) {
                         return 'Nama list tidak boleh kosong!'
@@ -896,15 +1089,78 @@
                 }
             });
 
-            if(!name) return;
+            // 2. Jika user menekan Cancel/Batal, kembalikan modal Bootstrap
+            if(!name) {
+                groupModal.show();
+                return;
+            }
 
-            await fetch(`${API}/wa/labels`, { 
-                method: 'POST', 
-                headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
-                body: JSON.stringify({ name }) 
+            // 3. Proses penyimpanan ke database
+            Swal.fire({ title: 'Menyimpan...', didOpen: () => Swal.showLoading() });
+            
+            try {
+                await fetch(`${API}/wa/labels`, { 
+                    method: 'POST', 
+                    headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
+                    body: JSON.stringify({ name }) 
+                });
+                
+                loadLabels();
+                
+                // 4. Beri notifikasi sukses, lalu buka kembali modal Bootstrap setelah di-klik OK
+                Swal.fire('Sukses', 'List berhasil dibuat', 'success').then(() => {
+                    groupModal.show();
+                });
+            } catch (err) {
+                Swal.fire('Error', 'Terjadi kesalahan koneksi', 'error').then(() => {
+                    groupModal.show();
+                });
+            }
+        }async function createLabel() {
+            // 1. Sembunyikan modal Bootstrap sementara agar kursor tidak "dicuri"
+            groupModal.hide();
+
+            const { value: name } = await Swal.fire({
+                title: 'Buat List Baru',
+                input: 'text',
+                inputLabel: 'Nama List',
+                inputPlaceholder: 'Contoh: Pelanggan VIP',
+                showCancelButton: true,
+                confirmButtonColor: '#00a884',
+                inputValidator: (value) => {
+                    if (!value) {
+                        return 'Nama list tidak boleh kosong!'
+                    }
+                }
             });
-            loadLabels();
-            Swal.fire('Sukses', 'List berhasil dibuat', 'success');
+
+            // 2. Jika user menekan Cancel/Batal, kembalikan modal Bootstrap
+            if(!name) {
+                groupModal.show();
+                return;
+            }
+
+            // 3. Proses penyimpanan ke database
+            Swal.fire({ title: 'Menyimpan...', didOpen: () => Swal.showLoading() });
+            
+            try {
+                await fetch(`${API}/wa/labels`, { 
+                    method: 'POST', 
+                    headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
+                    body: JSON.stringify({ name }) 
+                });
+                
+                loadLabels();
+                
+                // 4. Beri notifikasi sukses, lalu buka kembali modal Bootstrap setelah di-klik OK
+                Swal.fire('Sukses', 'List berhasil dibuat', 'success').then(() => {
+                    groupModal.show();
+                });
+            } catch (err) {
+                Swal.fire('Error', 'Terjadi kesalahan koneksi', 'error').then(() => {
+                    groupModal.show();
+                });
+            }
         }
 
         function openGroupModal() {

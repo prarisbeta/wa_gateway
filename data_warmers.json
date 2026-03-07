@@ -1,0 +1,23 @@
+{
+  "11": {
+    "wrm_1772888610238": {
+      "accountIds": [
+        "4",
+        "5"
+      ],
+      "delayMin": 10,
+      "delayMax": 90,
+      "maxConv": 30,
+      "restMins": 15,
+      "lang": "id",
+      "topic": "hobby",
+      "count": 12,
+      "activeThread": [
+        "Oh pantes, makasih suhu masukannya"
+      ],
+      "activeThreadTurn": "B",
+      "activeThreadSenderA": "5",
+      "activeThreadSenderB": "4"
+    }
+  }
+}

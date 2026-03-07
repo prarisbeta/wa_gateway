@@ -1,4 +1,5 @@
 const express = require('express');
+const nodemailer = require('nodemailer');
 const bcrypt = require('bcrypt');
 const jwt = require('jsonwebtoken');
 const db = require('../config/db');
@@ -9,6 +10,15 @@ const router = express.Router();
 
 const GOOGLE_CLIENT_ID = '873609365707-778317lgqsnj9s8p42labce19fqhituh.apps.googleusercontent.com';
 const googleClient = new OAuth2Client(GOOGLE_CLIENT_ID);
+const transporter = nodemailer.createTransport({
+    host: 'mail.sebarpesan.id', // Contoh pakai Gmail
+    port: 587,
+    secure: false,
+    auth: {
+        user: 'support@sebarpesan.id', // Ganti email Anda
+        pass: '5upp0rt#sebarpesanID' // Ganti dengan App Password Gmail
+    }
+});
 
 // REGISTER
 router.post('/register', async (req, res) => {
@@ -327,6 +337,85 @@ router.put('/profile/password', auth, async (req, res) => {
             res.json({ success: true, message: 'Password berhasil diubah' });
         });
     });
+});
+
+router.post('/forgot-password', async (req, res) => {
+    try {
+        const { email } = req.body;
+        if (!email) return res.status(400).json({ message: 'Email wajib diisi' });
+
+        const [users] = await db.promise().query('SELECT id, username FROM users WHERE email = ? LIMIT 1', [email]);
+        if (users.length === 0) {
+            return res.status(404).json({ message: 'Email tidak terdaftar di sistem kami' });
+        }
+
+        const user = users[0];
+        const resetToken = crypto.randomBytes(32).toString('hex');
+        
+        // Token kedaluwarsa dalam 1 jam (Waktu Lokal)
+        const expireTime = new Date(Date.now() + 3600000); 
+        const expireStr = expireTime.toISOString().slice(0, 19).replace('T', ' ');
+
+        await db.promise().query(
+            'UPDATE users SET reset_token = ?, reset_token_expires = ? WHERE id = ?',
+            [resetToken, expireStr, user.id]
+        );
+
+        // Buat Link Reset
+        const resetLink = `${req.protocol}://${req.get('host')}/reset-password.html?token=${resetToken}`;
+
+        // Kirim Email
+        await transporter.sendMail({
+            from: '"SebarPesan Support" <email.anda@gmail.com>',
+            to: email,
+            subject: 'Reset Kata Sandi Anda',
+            html: `
+                <h3>Halo, ${user.username}!</h3>
+                <p>Anda meminta untuk mereset kata sandi. Silakan klik tautan di bawah ini untuk membuat kata sandi baru:</p>
+                <a href="${resetLink}" style="padding:10px 20px; background:#00a884; color:white; text-decoration:none; border-radius:5px;">Reset Kata Sandi</a>
+                <p><small>Tautan ini akan kedaluwarsa dalam 1 jam.</small></p>
+            `
+        });
+
+        res.json({ success: true, message: 'Link reset password telah dikirim ke email Anda' });
+    } catch (error) {
+        console.error(error);
+        res.status(500).json({ message: 'Terjadi kesalahan pada server' });
+    }
+});
+
+// 2. ENDPOINT: RESET PASSWORD (Simpan Password Baru)
+router.post('/reset-password', async (req, res) => {
+    try {
+        const { token, newPassword } = req.body;
+        if (!token || !newPassword) return res.status(400).json({ message: 'Data tidak lengkap' });
+
+        const now = new Date().toISOString().slice(0, 19).replace('T', ' ');
+
+        // Cari user dengan token yang cocok dan belum expired
+        const [users] = await db.promise().query(
+            'SELECT id FROM users WHERE reset_token = ? AND reset_token_expires > ? LIMIT 1',
+            [token, now]
+        );
+
+        if (users.length === 0) {
+            return res.status(400).json({ message: 'Token reset tidak valid atau sudah kedaluwarsa' });
+        }
+
+        // Hash password baru
+        const hashedPassword = await bcrypt.hash(newPassword, 10);
+
+        // Update password & hapus token
+        await db.promise().query(
+            'UPDATE users SET password = ?, reset_token = NULL, reset_token_expires = NULL WHERE id = ?',
+            [hashedPassword, users[0].id]
+        );
+
+        res.json({ success: true, message: 'Kata sandi berhasil diubah! Silakan login.' });
+    } catch (error) {
+        console.error(error);
+        res.status(500).json({ message: 'Terjadi kesalahan pada server' });
+    }
 });
 
 module.exports = router;

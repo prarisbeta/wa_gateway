@@ -1,62 +1,145 @@
 <!DOCTYPE html>
 <html lang="id">
+
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Smart Auto Reply - WA Gateway</title>
+    <title>Smart Bot - WA Gateway</title>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
     <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
     <style>
-        body { background-color: #f0f2f5; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
-        
-        #sidebar-wrapper { min-height: 100vh; margin-left: -15rem; transition: margin .25s ease-out; background: #fff; border-right: 1px solid #dee2e6; }
-        #sidebar-wrapper .sidebar-heading { padding: 1.2rem; font-size: 1.2rem; font-weight: bold; color: #00a884; border-bottom: 1px solid #dee2e6; }
-        #sidebar-wrapper .list-group-item { border: none; padding: 1rem 1.2rem; }
-        #sidebar-wrapper .list-group-item.active { background-color: #e9fdf5; color: #00a884; font-weight: bold; border-left: 4px solid #00a884; }
-        #page-content-wrapper { width: 100%; }
-        body.sb-sidenav-toggled #sidebar-wrapper { margin-left: 0; }
+        body {
+            background-color: #f0f2f5;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+
+        #sidebar-wrapper {
+            min-height: 100vh;
+            margin-left: -15rem;
+            transition: margin .25s ease-out;
+            background: #fff;
+            border-right: 1px solid #dee2e6;
+        }
+
+        #sidebar-wrapper .sidebar-heading {
+            padding: 1.2rem;
+            font-size: 1.2rem;
+            font-weight: bold;
+            color: #00a884;
+            border-bottom: 1px solid #dee2e6;
+        }
+
+        #sidebar-wrapper .list-group-item {
+            border: none;
+            padding: 1rem 1.2rem;
+        }
+
+        #sidebar-wrapper .list-group-item.active {
+            background-color: #e9fdf5;
+            color: #00a884;
+            font-weight: bold;
+            border-left: 4px solid #00a884;
+        }
+
+        #page-content-wrapper {
+            width: 100%;
+        }
+
+        body.sb-sidenav-toggled #sidebar-wrapper {
+            margin-left: 0;
+        }
+
         @media (min-width: 768px) {
-            #sidebar-wrapper { margin-left: 0; }
-            body.sb-sidenav-toggled #sidebar-wrapper { margin-left: -15rem; }
+            #sidebar-wrapper {
+                margin-left: 0;
+            }
+
+            body.sb-sidenav-toggled #sidebar-wrapper {
+                margin-left: -15rem;
+            }
         }
 
-        .btn-wa { background-color: #00a884; color: white; border: none; }
-        .btn-wa:hover { background-color: #008f6f; color: white; }
-        
-        .reply-card { border: none; border-radius: 12px; box-shadow: 0 2px 10px rgba(0,0,0,0.05); transition: transform 0.2s; border-left: 5px solid #00a884; }
-        .reply-card:hover { transform: translateY(-3px); box-shadow: 0 5px 15px rgba(0,0,0,0.1); }
-        
-        .badge-target-all { background-color: #e2e3e5; color: #383d41; }
-        .badge-target-personal { background-color: #cff4fc; color: #055160; }
-        .badge-target-group { background-color: #f8d7da; color: #842029; }
+        .btn-wa {
+            background-color: #00a884;
+            color: white;
+            border: none;
+        }
 
-        .target-option input[type="radio"] { display: none; }
-        .target-option label { 
-            display: block; cursor: pointer; padding: 10px; border: 1px solid #dee2e6; border-radius: 8px; text-align: center; transition: all 0.2s;
+        .btn-wa:hover {
+            background-color: #008f6f;
+            color: white;
         }
-        .target-option input[type="radio"]:checked + label {
-            background-color: #e9fdf5; border-color: #00a884; color: #00a884; font-weight: bold;
+
+        .reply-card {
+            border: none;
+            border-radius: 12px;
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.05);
+            transition: transform 0.2s;
+            border-left: 5px solid #00a884;
         }
-        .response-text { font-size: 0.95rem; color: #555; white-space: pre-wrap; background: #f9f9f9; padding: 10px; border-radius: 8px; border: 1px dashed #ddd;}
+
+        .reply-card:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.1);
+        }
+
+        .badge-target-all {
+            background-color: #e2e3e5;
+            color: #383d41;
+        }
+
+        .badge-target-personal {
+            background-color: #cff4fc;
+            color: #055160;
+        }
+
+        .badge-target-group {
+            background-color: #f8d7da;
+            color: #842029;
+        }
+
+        .target-option input[type="radio"] {
+            display: none;
+        }
+
+        .target-option label {
+            display: block;
+            cursor: pointer;
+            padding: 10px;
+            border: 1px solid #dee2e6;
+            border-radius: 8px;
+            text-align: center;
+            transition: all 0.2s;
+        }
+
+        .target-option input[type="radio"]:checked+label {
+            background-color: #e9fdf5;
+            border-color: #00a884;
+            color: #00a884;
+            font-weight: bold;
+        }
+
+        .response-text {
+            font-size: 0.95rem;
+            color: #555;
+            white-space: pre-wrap;
+            background: #f9f9f9;
+            padding: 10px;
+            border-radius: 8px;
+            border: 1px dashed #ddd;
+        }
     </style>
 </head>
+
 <body>
     <div class="d-flex" id="wrapper">
         <div id="sidebar-wrapper">
-            <div class="sidebar-heading"><img src="img/logo-sebar-pesan.png" width="200" title="logo sebarpesan" /></div>
+            <div class="sidebar-heading"><img src="img/logo-sebar-pesan.png" width="200" title="logo sebarpesan" />
+            </div>
             <div class="list-group list-group-flush">
                 <div class="text-center p-3"><i class="fas fa-spinner fa-spin"></i> Loading...</div>
             </div>
-            <!-- <div class="list-group list-group-flush">
-                <a href="dashboard.html" class="list-group-item list-group-item-action bg-transparent text-dark"><i class="fas fa-tachometer-alt me-2"></i>Dashboard</a>
-                <a href="inbox.html" class="list-group-item list-group-item-action bg-transparent text-dark"><i class="fas fa-inbox me-2"></i>Inbox</a>
-                <a href="contacts.html" class="list-group-item list-group-item-action bg-transparent text-dark"><i class="fas fa-address-book me-2"></i>Kontak</a>
-                <a href="blast_wa.html" class="list-group-item list-group-item-action bg-transparent text-dark"><i class="fas fa-bullhorn me-2"></i>Blast Message</a>
-                <a href="scheduled_blasts.html" class="list-group-item list-group-item-action bg-transparent text-dark"><i class="fas fa-clock me-2"></i>Jadwal Blast</a>
-                <a href="autoreply.html" class="list-group-item list-group-item-action active"><i class="fas fa-robot me-2"></i>Auto Reply</a>
-                <a href="#" onclick="logout()" class="list-group-item list-group-item-action bg-transparent text-danger"><i class="fas fa-sign-out-alt me-2"></i>Logout</a>
-            </div> -->
         </div>
 
         <div id="page-content-wrapper">
@@ -70,7 +153,7 @@
             <div class="container-fluid px-4 py-4">
                 <div class="d-flex justify-content-between align-items-center mb-4">
                     <div>
-                        <h3 class="fw-bold text-dark mb-0">Smart Auto Reply</h3>
+                        <h3 class="fw-bold text-dark mb-0">Smart Bot</h3>
                         <p class="text-muted small mb-0">Kelola balasan otomatis untuk Personal & Grup</p>
                     </div>
                     <button class="btn btn-wa shadow-sm" onclick="showAddModal()">
@@ -102,7 +185,8 @@
                             <div class="col-md-6 border-end">
                                 <div class="mb-3">
                                     <label class="form-label fw-bold small text-muted">KEYWORD</label>
-                                    <input type="text" id="keyword" class="form-control form-control-lg bg-light" required placeholder="Contoh: menu">
+                                    <input type="text" id="keyword" class="form-control form-control-lg bg-light"
+                                        required placeholder="Contoh: menu">
                                 </div>
 
                                 <div class="mb-3">
@@ -121,7 +205,8 @@
                                             <label for="target_all"><i class="fas fa-globe"></i>Semua</label>
                                         </div>
                                         <div class="target-option flex-fill">
-                                            <input type="radio" name="reply_target" id="target_personal" value="personal">
+                                            <input type="radio" name="reply_target" id="target_personal"
+                                                value="personal">
                                             <label for="target_personal"><i class="fas fa-user"></i>Pribadi</label>
                                         </div>
                                         <div class="target-option flex-fill">
@@ -130,18 +215,30 @@
                                         </div>
                                     </div>
                                 </div>
+                                <div class="mb-3">
+                                    <label class="form-label fw-bold">Simpan Kontak ke List (Opsional)</label>
+                                    <select class="form-select" id="labelTarget">
+                                        <option value="">-- Jangan Simpan --</option>
+                                    </select>
+                                    <div class="form-text text-muted">Setiap orang yang memicu keyword ini akan otomatis
+                                        masuk ke List ini.</div>
+                                </div>
                             </div>
+
 
                             <div class="col-md-6">
                                 <div class="mb-3">
                                     <label class="form-label fw-bold small text-muted">BALASAN</label>
-                                    <textarea id="response" class="form-control bg-light" rows="6" required placeholder="Tulis pesan..."></textarea>
+                                    <textarea id="response" class="form-control bg-light" rows="6" required
+                                        placeholder="Tulis pesan..."></textarea>
                                 </div>
 
                                 <div class="mb-3">
                                     <label class="form-label fw-bold small text-muted">LAMPIRAN (OPSIONAL)</label>
-                                    <input type="file" id="media" class="form-control form-control-sm" accept="image/*,application/pdf">
-                                    <small class="text-muted d-none" id="currentMediaText">File saat ini: Ada (Upload baru untuk ganti)</small>
+                                    <input type="file" id="media" class="form-control form-control-sm"
+                                        accept="image/*,application/pdf">
+                                    <small class="text-muted d-none" id="currentMediaText">File saat ini: Ada (Upload
+                                        baru untuk ganti)</small>
                                 </div>
                             </div>
                         </div>
@@ -158,11 +255,11 @@
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
     <script src="js/sidebar.js"></script>
     <script>
-        document.getElementById("menu-toggle").addEventListener("click", function(e) { e.preventDefault(); document.body.classList.toggle("sb-sidenav-toggled"); });
-        
-        const API = '/wa'; 
+        document.getElementById("menu-toggle").addEventListener("click", function (e) { e.preventDefault(); document.body.classList.toggle("sb-sidenav-toggled"); });
+
+        const API = '/wa';
         const token = localStorage.getItem('token');
-        if(!token) window.location.href = 'login.html';
+        if (!token) window.location.href = 'login.html';
         document.getElementById('userNameDisplay').innerText = localStorage.getItem('username') || 'User';
 
         const modal = new bootstrap.Modal(document.getElementById('modalReply'));
@@ -174,24 +271,24 @@
                 const data = await res.json();
                 allReplies = data; // Simpan untuk referensi edit
                 renderReplies(data);
-            } catch(e) { console.error(e); }
+            } catch (e) { console.error(e); }
         }
 
         function renderReplies(replies) {
             const container = document.getElementById('replyContainer');
-            if(replies.length === 0) {
-                container.innerHTML = `<div class="col-12 text-center py-5"><h5 class="text-muted">Belum ada aturan Auto Reply</h5></div>`;
+            if (replies.length === 0) {
+                container.innerHTML = `<div class="col-12 text-center py-5"><h5 class="text-muted">Belum ada aturan Smart Bot</h5></div>`;
                 return;
             }
 
             container.innerHTML = replies.map(item => {
                 let targetBadge = '';
-                if(item.reply_target === 'personal') targetBadge = '<span class="badge badge-target-personal"><i class="fas fa-user me-1"></i> Pribadi</span>';
-                else if(item.reply_target === 'group') targetBadge = '<span class="badge badge-target-group"><i class="fas fa-users me-1"></i> Grup</span>';
+                if (item.reply_target === 'personal') targetBadge = '<span class="badge badge-target-personal"><i class="fas fa-user me-1"></i> Pribadi</span>';
+                else if (item.reply_target === 'group') targetBadge = '<span class="badge badge-target-group"><i class="fas fa-users me-1"></i> Grup</span>';
                 else targetBadge = '<span class="badge badge-target-all"><i class="fas fa-globe me-1"></i> Semua</span>';
 
-                const matchBadge = item.match_type === 'exact' 
-                    ? '<span class="badge bg-warning text-dark">Exact</span>' 
+                const matchBadge = item.match_type === 'exact'
+                    ? '<span class="badge bg-warning text-dark">Exact</span>'
                     : '<span class="badge bg-info text-dark">Contains</span>';
 
                 const mediaIcon = item.media_path ? '<span class="text-primary small"><i class="fas fa-paperclip"></i> Media</span>' : '';
@@ -231,7 +328,7 @@
             document.getElementById('editId').value = ''; // Kosongkan ID
             document.getElementById('modalTitle').innerHTML = '<i class="fas fa-robot me-2"></i>Rule Baru';
             document.getElementById('currentMediaText').classList.add('d-none');
-            
+
             // Reset radio ke 'all'
             document.getElementById('target_all').checked = true;
             modal.show();
@@ -266,10 +363,25 @@
             modal.show();
         }
 
+        async function loadLabelsForForm() {
+            try {
+                const res = await fetch(`${API}/wa/labels`, { headers: { Authorization: 'Bearer ' + token } });
+                const labels = await res.json();
+
+                const select = document.getElementById('labelTarget');
+                select.innerHTML = '<option value="">-- Jangan Simpan --</option>';
+
+                labels.forEach(label => {
+                    select.innerHTML += `<option value="${label.id}">${label.name}</option>`;
+                });
+            } catch (e) {
+                console.error("Gagal memuat label", e);
+            }
+        }
         // --- FUNGSI SIMPAN (CREATE / UPDATE) ---
         async function saveReply(e) {
             e.preventDefault();
-            
+
             const editId = document.getElementById('editId').value; // Cek apakah ada ID
             const isEdit = !!editId; // True jika edit, False jika baru
 
@@ -279,9 +391,9 @@
             formData.append('match_type', document.getElementById('match_type').value);
             formData.append('reply_target', target);
             formData.append('response', document.getElementById('response').value);
-            
+
             const fileInput = document.getElementById('media');
-            if(fileInput.files[0]) formData.append('media', fileInput.files[0]);
+            if (fileInput.files[0]) formData.append('media', fileInput.files[0]);
 
             // Tentukan URL dan Method (POST untuk Baru, PUT untuk Edit)
             const url = isEdit ? `${API}/autoreply/${editId}` : `${API}/autoreply`;
@@ -295,8 +407,8 @@
                     headers: { Authorization: 'Bearer ' + token },
                     body: formData
                 });
-                
-                if(res.ok) {
+
+                if (res.ok) {
                     modal.hide();
                     Swal.fire('Sukses', isEdit ? 'Aturan diperbarui' : 'Aturan baru disimpan', 'success');
                     loadReplies();
@@ -304,17 +416,25 @@
                     const data = await res.json();
                     Swal.fire('Gagal', data.message || 'Error', 'error');
                 }
-            } catch(e) { Swal.fire('Error', 'Koneksi gagal', 'error'); }
+            } catch (e) { Swal.fire('Error', 'Koneksi gagal', 'error'); }
         }
 
         async function deleteReply(id) {
-            if(!confirm('Hapus aturan ini?')) return;
+            if (!confirm('Hapus aturan ini?')) return;
             await fetch(`${API}/autoreply/${id}`, { method: 'DELETE', headers: { Authorization: 'Bearer ' + token } });
             loadReplies();
         }
 
-        function logout() { localStorage.removeItem('token'); window.location.href = 'login.html'; }
-        loadReplies();
+        function logout() {
+            localStorage.removeItem('token');
+            window.location.href = 'login.html';
+        }
+
+        document.addEventListener('DOMContentLoaded', () => {
+            loadLabelsForForm();
+            loadReplies();
+        });
     </script>
 </body>
+
 </html>

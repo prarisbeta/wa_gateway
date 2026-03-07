@@ -2,6 +2,7 @@ module.exports = {
   apps: [{
     name: 'wa-gateway',
     script: 'app.js',  // Change this to your main file (index.js, server.js, etc.)
+    log_date_format: "YYYY-MM-DD HH:mm:ss",
     instances: 1,
     autorestart: true,
     watch: false,

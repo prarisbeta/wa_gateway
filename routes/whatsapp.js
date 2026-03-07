@@ -191,8 +191,11 @@ async function initClient(req, accountId) {
                 try {
                     const authorContact = await client.getContactById(msg.author);
                     const authorName = authorContact.pushname || authorContact.name || authorContact.number;
-                    // Format: [Nama Pengirim]: Pesan
-                    messageBody = `[${authorName}]: ${messageBody}`;
+                    const authorNumber = authorContact.number; // Ambil nomor aslinya
+                    
+                    // PERBAIKAN: Sisipkan nomor ke dalam format (menggunakan pemisah garis lurus "|")
+                    // Format Baru: [Nama Pengirim|Nomor]: Pesan
+                    messageBody = `[${authorName}|${authorNumber}]: ${messageBody}`;
                     
                     // Simpan juga di contact_name untuk reference
                     chatName = `${chat.name} (${authorName})`;
@@ -215,23 +218,23 @@ async function initClient(req, accountId) {
                         
                         fs.writeFileSync(path.join(uploadDir, fileName), media.data, 'base64');
                         mediaPath = `/uploads/${fileName}`;
-                        if (!msg.body) messageBody += ` 📎 Attachment: ${fileName}`;
                     }
                 } catch (e) { console.error("Media error:", e.message); }
             }
 
             // 1. SIMPAN PESAN MASUK KE DATABASE
+            const unifiedJid = chat.id._serialized;
             db.query(
                 `INSERT INTO whatsapp_logs 
-                 (user_id, account_id, platform, recipient_number, contact_name, message, file_path, status, direction, is_read) 
-                 VALUES (?, ?, 'whatsapp', ?, ?, ?, ?, 'success', 'inbound', 0)`,
-                [ownerId, accountId, msg.from, chatName, messageBody, mediaPath]
+                 (user_id, account_id, platform, recipient_number, contact_name, message, file_path, status, direction, is_read, message_id) 
+                 VALUES (?, ?, 'whatsapp', ?, ?, ?, ?, 'success', 'inbound', 0, ?)`,
+                [ownerId, accountId, unifiedJid, chatName, messageBody, mediaPath, msg.id._serialized]
             );
 
             // 2. EMIT REALTIME UPDATE KE FRONTEND
             req.app.get('io').emit('wa:new-message', {
                 accountId,
-                from: msg.from,
+                from: unifiedJid,
                 senderName: chatName,
                 message: messageBody,
                 file_path: mediaPath,
@@ -274,6 +277,25 @@ async function initClient(req, accountId) {
                             
                             try {
                                 const replyChatId = msg.from; // Balas ke pengirim
+                                const cleanReplyNum = msg.from.split('@')[0]; // Hanya angka
+                                // ==================================================
+                                // FITUR BARU: AUTO SAVE LEADS KE LABEL (LIST)
+                                // ==================================================
+                                if (rule.label_id && !isGroup) {
+                                    // 1. Pastikan kontak tersimpan di buku telepon sistem
+                                    db.query(
+                                        `INSERT INTO whatsapp_contacts (user_id, account_id, number, name, type) 
+                                        VALUES (?, ?, ?, ?, 'user') ON DUPLICATE KEY UPDATE number=number`,
+                                        [ownerId, accountId, cleanReplyNum, chatName]
+                                    );
+                                    
+                                    // 2. Masukkan nomor tersebut ke dalam Label/List target
+                                    db.query(
+                                        `INSERT IGNORE INTO whatsapp_contact_labels (label_id, contact_number) VALUES (?, ?)`,
+                                        [rule.label_id, cleanReplyNum]
+                                    );
+                                    console.log(`[Leads Captured] Kontak ${cleanReplyNum} otomatis masuk ke Label ID: ${rule.label_id}`);
+                                }
 
                                 // A. Balasan Teks
                                 if (rule.reply_type === 'text') {
@@ -324,6 +346,81 @@ async function initClient(req, accountId) {
         }
     });
 
+    client.on('message_create', async (msg) => {
+        // 1. Hanya proses pesan dari kita sendiri
+        if (!msg.fromMe) return;
+        if (msg.isStatus || msg.to === 'status@broadcast') return;
+
+        // [PERBAIKAN]: Tunda eksekusi selama 1.5 detik (Race Condition Fix)
+        // Hal ini memberi waktu bagi API Dashboard untuk menyimpan data ke database terlebih dahulu
+        setTimeout(async () => {
+            try {
+                const chat = await msg.getChat();
+                if (!chat) return;
+
+                const unifiedJid = chat.id._serialized; 
+                let messageBody = msg.body;
+                let chatName = chat.name || msg.to.split('@')[0];
+                let mediaPath = null;
+
+                // Cek apakah pesan dengan ID WA ini sudah disimpan ke database oleh Dashboard
+                const checkQuery = `SELECT id FROM whatsapp_logs WHERE message_id = ?`;
+                
+                db.query(checkQuery, [msg.id._serialized], async (err, rows) => {
+                    if (err) return console.error("DB Check Error:", err);
+                    
+                    // JIKA DATA SUDAH ADA DI DB, BATALKAN! (Berarti pesan ini diketik dari Web Dashboard)
+                    if (rows.length > 0) return; 
+
+                    // JIKA DATA TIDAK ADA DI DB (Berarti pesan benar-benar diketik fisik dari HP), mari simpan!
+                    if (msg.hasMedia) {
+                        try {
+                            const media = await msg.downloadMedia();
+                            if (media) {
+                                let extension = media.mimetype ? media.mimetype.split('/')[1].split(';')[0] : '';
+                                let fileName = media.filename ? `${Date.now()}-${media.filename}` : `file_${Date.now()}.${extension}`;
+                                
+                                const uploadDir = path.join(__dirname, '../public/uploads');
+                                if (!fs.existsSync(uploadDir)) fs.mkdirSync(uploadDir, { recursive: true });
+                                
+                                fs.writeFileSync(path.join(uploadDir, fileName), media.data, 'base64');
+                                mediaPath = `/uploads/${fileName}`;
+                            }
+                        } catch (e) { 
+                            console.error("Gagal download media dari HP:", e.message); 
+                        }
+                    }
+
+                    // Simpan ke Database sebagai pesan KELUAR (Sinkronisasi HP)
+                    db.query(
+                        `INSERT INTO whatsapp_logs 
+                         (user_id, account_id, platform, recipient_number, contact_name, message, file_path, status, direction, is_read, message_id) 
+                         VALUES (?, ?, 'whatsapp', ?, ?, ?, ?, 'success', 'outbound', 1, ?)`,
+                        [ownerId, accountId, unifiedJid, chatName, messageBody, mediaPath, msg.id._serialized]
+                    );
+
+                    // Tembak UI Frontend agar layar chat ter-update
+                    const io = req.app.get('io');
+                    if (io) {
+                        io.emit('wa:new-message', {
+                            accountId,
+                            from: unifiedJid,
+                            senderName: chatName,
+                            message: messageBody,
+                            file_path: mediaPath,
+                            direction: 'outbound',
+                            status: 'success',
+                            created_at: new Date()
+                        });
+                    }
+                });
+
+            } catch (error) {
+                console.error("Gagal memproses sinkronisasi pesan dari HP:", error);
+            }
+        }, 1500); // Delay 1.5 Detik
+    });
+
     client.on('message_ack', async (msg, ack) => {
         /*
             ACK STATUS:
@@ -345,6 +442,33 @@ async function initClient(req, accountId) {
                 `UPDATE whatsapp_logs SET status = ? WHERE message_id = ?`,
                 [statusStr, msg.id._serialized]
             );
+
+            // --- TAMBAHAN BARU: Emit sinyal socket agar UI berubah otomatis ---
+            const io = req.app.get('io');
+            if (io) {
+                io.emit('wa:message-ack', {
+                    accountId,
+                    messageId: msg.id._serialized,
+                    status: statusStr
+                });
+            }
+        }
+    });
+
+    client.on('message_revoke_everyone', async (after, before) => {
+        // 'before' adalah data pesan asli (jika masih ada di memori cache server)
+        if (before && before.id && before.id._serialized) {
+            const revokedMsgId = before.id._serialized;
+            console.log(`[Event] Pesan ditarik. Menghapus log: ${revokedMsgId}`);
+            
+            // 1. Hapus dari Database
+            db.query('DELETE FROM whatsapp_logs WHERE message_id = ?', [revokedMsgId]);
+            
+            // 2. Beritahu Frontend agar menghapus balon chat secara realtime
+            req.app.get('io').emit('wa:message-revoked', { 
+                accountId, 
+                messageId: revokedMsgId 
+            });
         }
     });
 
@@ -774,10 +898,10 @@ router.post('/send/:accountId', auth, async (req, res) => {
             finalMessage += "\n\n_~ dikirim via *SebarPesan*_";
         }
 
-        await client.sendMessage(jid, finalMessage);
+        const sentMsg = await client.sendMessage(jid, finalMessage);
         
-        db.query(`INSERT INTO whatsapp_logs (user_id, account_id, recipient_number, message, status, direction) VALUES (?, ?, ?, ?, 'success', 'outbound')`, 
-            [ownerId, accountId, jid, finalMessage]);
+        db.query(`INSERT INTO whatsapp_logs (user_id, account_id, recipient_number, message, status, direction, message_id) VALUES (?, ?, ?, ?, 'success', 'outbound', ?)`, 
+            [ownerId, accountId, jid, finalMessage, sentMsg.id._serialized]);
 
         res.json({ success: true, to: jid });
     } catch (e) {
@@ -827,10 +951,9 @@ router.post('/send-media/:accountId', auth, upload.single('file'), async (req, r
             finalCaption += (finalCaption ? "\n\n" : "") + "_~ dikirim via *SebarPesan*_";
         }
 
-        await client.sendMessage(jid, media, { caption: finalCaption });
-
-        db.query(`INSERT INTO whatsapp_logs (user_id, account_id, platform, recipient_number, message, file_path, status, direction, is_read) VALUES (?, ?, 'whatsapp', ?, ?, ?, 'success', 'outbound', 1)`,
-            [ownerId, accountId, jid, finalCaption, dbPath]);
+        const sentMsg = await client.sendMessage(jid, media, { caption: finalCaption });
+        db.query(`INSERT INTO whatsapp_logs (user_id, account_id, platform, recipient_number, message, file_path, status, direction, is_read, message_id) VALUES (?, ?, 'whatsapp', ?, ?, ?, 'success', 'outbound', 1, ?)`,
+            [ownerId, accountId, jid, finalCaption, dbPath, sentMsg.id._serialized]);
 
         res.json({ message: 'File berhasil dikirim', path: dbPath });
     } catch (err) {
@@ -999,14 +1122,15 @@ router.post('/blast/:accountId', auth, upload.single('media'), async (req, res) 
 
         // EKSEKUSI KIRIM
         try {
+            let sentMsg;
             if (mediaObj) {
-                await client.sendMessage(jid, mediaObj, { caption: finalMessage });
+                sentMsg = await client.sendMessage(jid, mediaObj, { caption: finalMessage });
             } else {
-                await client.sendMessage(jid, finalMessage);
+                sentMsg = await client.sendMessage(jid, finalMessage);
             }
             successCount++;
-            db.query(`INSERT INTO whatsapp_logs (user_id, account_id, recipient_number, message, file_path, status, direction) VALUES (?, ?, ?, ?, ?, 'success', 'outbound')`, 
-                [ownerId, accountId, cleanNumber, finalMessage, dbMediaPath]); 
+            db.query(`INSERT INTO whatsapp_logs (user_id, account_id, recipient_number, message, file_path, status, direction, message_id) VALUES (?, ?, ?, ?, ?, 'success', 'outbound', ?)`, 
+                [ownerId, accountId, cleanNumber, finalMessage, dbMediaPath, sentMsg.id._serialized]); 
             io.emit('wa:blast-progress', { accountId, index: ++processed, total: numbers.length, number: numbers[i], status: 'success' });
         } catch (e) {
             failedCount++;
@@ -1025,6 +1149,129 @@ router.post('/blast/:accountId', auth, upload.single('media'), async (req, res) 
     io.emit('wa:blast-done', { accountId, success: successCount, failed: failedCount, total: numbers.length });
 });
 
+// ==========================================
+// ROUTE: KIRIM REAKSI (REACTION) PESAN
+// ==========================================
+router.post('/message/:accountId/react', auth, async (req, res) => {
+    const ownerId = await getStoreId(req.userId);
+    const { accountId } = req.params;
+    const { messageId, emoji } = req.body;
+
+    const sessionName = getSessionName(ownerId, accountId);
+    const client = clients[sessionName];
+
+    if (!client) return res.status(400).json({ message: 'WhatsApp belum terhubung' });
+
+    try {
+        // Cari pesan berdasarkan ID di memori WhatsApp
+        const msg = await client.getMessageById(messageId);
+        if (msg) {
+            // Kirim reaksi (jika emoji kosong string '', maka reaksi akan dihapus)
+            await msg.react(emoji);
+            res.json({ success: true, message: 'Reaksi terkirim' });
+        } else {
+            res.status(404).json({ success: false, message: 'Pesan sudah tidak ada di sistem WA' });
+        }
+    } catch (error) {
+        console.error('Gagal mengirim reaksi:', error);
+        res.status(500).json({ success: false, message: 'Gagal mengirim reaksi: ' + error.message });
+    }
+});
+
+// ==========================================
+// ROUTE: STAR / UNSTAR PESAN (PESAN BERBINTANG)
+// ==========================================
+router.post('/message/:accountId/star', auth, async (req, res) => {
+    const ownerId = await getStoreId(req.userId);
+    const { accountId } = req.params;
+    const { messageId, isStar } = req.body;
+
+    const sessionName = getSessionName(ownerId, accountId);
+    const client = clients[sessionName];
+
+    if (!client) return res.status(400).json({ message: 'WhatsApp belum terhubung' });
+
+    try {
+        const msg = await client.getMessageById(messageId);
+        if (msg) {
+            if (isStar) await msg.star();
+            else await msg.unstar();
+            res.json({ success: true, message: isStar ? 'Pesan diberi bintang ⭐' : 'Bintang dihapus' });
+        } else {
+            res.status(404).json({ success: false, message: 'Pesan tidak ditemukan di sistem' });
+        }
+    } catch (error) {
+        res.status(500).json({ success: false, message: error.message });
+    }
+});
+
+// ==========================================
+// ROUTE: PIN / UNPIN PESAN (SEMATKAN PESAN)
+// ==========================================
+router.post('/message/:accountId/pin', auth, async (req, res) => {
+    const ownerId = await getStoreId(req.userId);
+    const { accountId } = req.params;
+    const { messageId, duration } = req.body; // duration dalam detik
+
+    const sessionName = getSessionName(ownerId, accountId);
+    const client = clients[sessionName];
+
+    if (!client) return res.status(400).json({ message: 'WhatsApp belum terhubung' });
+
+    try {
+        const msg = await client.getMessageById(messageId);
+        if (msg) {
+            if (duration > 0) {
+                await msg.pin(duration);
+                res.json({ success: true, message: 'Pesan berhasil disematkan 📌' });
+            } else {
+                await msg.unpin();
+                res.json({ success: true, message: 'Sematkan pesan dilepas' });
+            }
+        } else {
+            res.status(404).json({ success: false, message: 'Pesan tidak ditemukan di sistem' });
+        }
+    } catch (error) {
+        res.status(500).json({ success: false, message: error.message });
+    }
+});
+
+// ROUTE: HAPUS / TARIK PESAN DARI WHATSAPP
+router.delete('/message/:accountId/:messageId', auth, async (req, res) => {
+    const ownerId = await getStoreId(req.userId);
+    const { accountId, messageId } = req.params;
+    
+    // Parameter revoke: true (Tarik pesan/Delete for Everyone), false (Delete for Me)
+    const revoke = req.query.revoke === 'true'; 
+
+    const sessionName = getSessionName(ownerId, accountId);
+    const client = clients[sessionName];
+
+    if (!client) return res.status(400).json({ message: 'WhatsApp belum terhubung' });
+
+    try {
+        // 1. Cari objek pesan langsung dari memori WhatsApp
+        const msg = await client.getMessageById(messageId);
+        
+        if (msg) {
+            // 2. Eksekusi perintah hapus ke server WhatsApp
+            await msg.delete(revoke);
+
+            // 3. Hapus juga log-nya dari database MySQL kita
+            db.query('DELETE FROM whatsapp_logs WHERE message_id = ?', [messageId]);
+
+            res.json({ success: true, message: revoke ? 'Pesan berhasil ditarik' : 'Pesan berhasil dihapus' });
+        } else {
+            // Jika pesan sudah terlalu lama dan tidak ada di cache WA Web
+            // Tetap hapus dari database kita
+            db.query('DELETE FROM whatsapp_logs WHERE message_id = ?', [messageId]);
+            res.json({ success: true, message: 'Pesan dihapus dari database lokal (tidak ditemukan di WhatsApp)' });
+        }
+    } catch (error) {
+        console.error('Gagal menghapus pesan:', error);
+        res.status(500).json({ success: false, message: 'Gagal menghapus pesan: ' + error.message });
+    }
+});
 
 // GET CLIENT STATUS (untuk debugging)
 router.get('/status/:accountId', auth, async (req, res) => {
@@ -1129,6 +1376,7 @@ router.get('/logs/summary', auth, async (req, res) => {
                   -- FILTER DISINI AGAR QUERY LEBIH RINGAN DAN TIDAK AMBIGU
                   AND recipient_number NOT LIKE '%@newsletter%' 
                   AND recipient_number NOT LIKE '%@broadcast%'
+                  AND recipient_number NOT LIKE '%@lid%'
                 GROUP BY recipient_number, account_id
             )
             AND t2.user_id = ?
@@ -1301,7 +1549,7 @@ router.post('/grab-contacts/:accountId', auth, async (req, res) => {
             ownerId, // Simpan atas nama Owner
             accountId,
             c.number, 
-            c.name || null, 
+            c.name || c.pushname || c.number, 
             c.pushname || null, 
             c.isGroup ? 'group' : 'user'
         ]);
@@ -1404,6 +1652,126 @@ router.post('/grab-groups/:accountId', auth, async (req, res) => {
     }
 });
 
+router.post('/grab-group-members/:accountId', auth, async (req, res) => {
+    const { accountId } = req.params;
+    const { groupId } = req.body; // Menerima ID Grup dari frontend
+    
+    const ownerId = await getStoreId(req.userId); 
+    const sessionName = `wa_${req.userId}_${accountId}`; 
+    const client = clients[sessionName];
+
+    if (!client) {
+        return res.status(400).json({ message: 'WhatsApp belum READY' });
+    }
+
+    if (!groupId) {
+        return res.status(400).json({ message: 'ID Grup tidak valid' });
+    }
+
+    try {
+        // 1. Ambil objek chat Grup berdasarkan ID
+        const chat = await client.getChatById(groupId);
+        if (!chat || !chat.isGroup) {
+            return res.status(404).json({ message: 'Grup tidak ditemukan di WhatsApp Anda' });
+        }
+
+        // 2. Ambil daftar participant (anggota)
+        const participants = chat.participants;
+        if (!participants || participants.length === 0) {
+            return res.json({ message: 'Tidak ada anggota di grup ini', total: 0 });
+        }
+
+        // 3. Cek Limit & Usage di Database (Sama seperti logika grab contact biasa)
+        const limits = await new Promise((resolve, reject) => {
+            const query = `
+                SELECT p.limit_contacts, 
+                       (SELECT COUNT(*) FROM whatsapp_contacts WHERE user_id = u.id) as used 
+                FROM users u 
+                JOIN packages p ON u.package_id = p.id 
+                WHERE u.id = ?`;
+            
+            db.query(query, [ownerId], (err, rows) => {
+                if (err) reject(err);
+                else resolve(rows[0] || { limit_contacts: 0, used: 0 });
+            });
+        });
+
+        const limit = limits.limit_contacts;
+        const used = limits.used;
+        let remaining = (limit === -1) ? 999999999 : (limit - used);
+
+        if (remaining <= 0) {
+            return res.status(403).json({ 
+                message: `Kuota kontak penuh! (Terpakai: ${used} / Limit: ${limit}). Upgrade paket untuk menyimpan lebih banyak.` 
+            });
+        }
+
+        // 4. Proses Ekstrak Info Kontak Anggota (Kecuali nomor kita sendiri)
+        let validContacts = [];
+        for (let participant of participants) {
+            // Lewati jika itu adalah nomor bot/sendiri
+            if (participant.id._serialized === client.info.wid._serialized) continue;
+
+            try {
+                // Ambil detail kontak untuk mendapatkan nama/pushname
+                const contact = await client.getContactById(participant.id._serialized);
+                validContacts.push(contact);
+            } catch (e) {
+                // Jika gagal getContact, buat objek manual dari ID
+                validContacts.push({
+                    number: participant.id.user,
+                    name: null,
+                    pushname: null,
+                    isGroup: false
+                });
+            }
+        }
+
+        // 5. Potong array kontak sesuai sisa kuota (Slice)
+        const contactsToSave = validContacts.slice(0, remaining);
+
+        // 6. Siapkan data untuk Bulk Insert (Disimpan sebagai 'user' personal)
+        const values = contactsToSave.map(c => [
+            ownerId, 
+            accountId,
+            c.number, 
+            c.name || c.pushname || c.number, 
+            c.pushname || null, 
+            'user' // Selalu simpan sebagai user biasa agar bisa di-blast
+        ]);
+
+        // 7. Eksekusi Query Insert
+        if (values.length > 0) {
+            const query = `
+                INSERT INTO whatsapp_contacts 
+                (user_id, account_id, number, name, pushname, type) 
+                VALUES ?
+                ON DUPLICATE KEY UPDATE 
+                name = VALUES(name), 
+                pushname = VALUES(pushname)`;
+
+            db.query(query, [values], (err, result) => {
+                if (err) return res.status(500).json({ message: 'Gagal menyimpan ke database', error: err.message });
+
+                res.json({ 
+                    success: true,
+                    message: `Berhasil mengekstrak anggota dari grup: ${chat.name}`, 
+                    total_found: validContacts.length,       
+                    saved: contactsToSave.length,            
+                    skipped: validContacts.length - contactsToSave.length,
+                    quota_remaining: (limit === -1) ? 'Unlimited' : (remaining - contactsToSave.length)
+                });
+            });
+        } else {
+            res.json({ message: 'Tidak ada anggota baru yang perlu disimpan.' });
+        }
+
+    } catch (err) {
+        console.error("Error grab group members:", err);
+        res.status(500).json({ message: 'Terjadi kesalahan saat mengambil anggota grup', error: err.message });
+    }
+});
+
 // API UNTUK MELIHAT KONTAK YANG SUDAH DIGRAB
 router.get('/contacts/:accountId', auth, async (req, res) => {
     const ownerId = await getStoreId(req.userId); 
@@ -1421,11 +1789,18 @@ router.get('/contacts/:accountId', auth, async (req, res) => {
     );
 });
 
-router.delete('/contacts/:id', auth, (req, res) => {
-    db.query('DELETE FROM whatsapp_contacts WHERE id = ?', [req.params.id], (err) => {
-        if (err) return res.status(500).json(err);
-        res.json({ message: 'Kontak dihapus' });
-    });
+router.delete('/contacts/:accountId/:number', auth, async (req, res) => {
+    const ownerId = await getStoreId(req.userId);
+    const { accountId, number } = req.params;
+    
+    db.query(
+        'DELETE FROM whatsapp_contacts WHERE number = ? AND account_id = ? AND user_id = ?', 
+        [number, accountId, ownerId], 
+        (err) => {
+            if (err) return res.status(500).json({ success: false, message: 'Database error', error: err });
+            res.json({ success: true, message: 'Kontak berhasil dihapus' });
+        }
+    );
 });
 
 // --- FITUR BARU: BERSIHKAN KONTAK "TANPA NAMA" ---
@@ -1759,8 +2134,8 @@ router.post('/v1/send-message', async (req, res) => {
 
             // 6. Simpan Log Database
             db.query(
-                `INSERT INTO whatsapp_logs (user_id, account_id, recipient_number, message, status, direction) VALUES (?, ?, ?, ?, 'success', 'outbound')`, 
-                [ownerId, accountId, jid, message]
+                `INSERT INTO whatsapp_logs (user_id, account_id, recipient_number, message, status, direction, message_id) VALUES (?, ?, ?, ?, 'success', 'outbound', ?)`, 
+                [ownerId, accountId, jid, message, sentMsg.id._serialized]
             );
 
             // Emit UI (Opsional agar muncul di Dashboard jika sedang dibuka)
@@ -1795,8 +2170,8 @@ router.post('/v1/send-message', async (req, res) => {
 // 1. TAMBAH AUTO REPLY BARU
 router.post('/autoreply', auth, upload.single('media'), async (req, res) => {
     try {
-        const ownerId = await getStoreId(req.userId);
-        const { keyword, response, match_type, reply_target } = req.body;
+        const ownerId = await getStoreId(req.userId);        
+        const { keyword, response, match_type, reply_target, label_id } = req.body;
 
         // Cek Limit
         try {
@@ -1822,14 +2197,15 @@ router.post('/autoreply', auth, upload.single('media'), async (req, res) => {
 
         // Pastikan target memiliki nilai default sesuai ENUM database ('all', 'personal', 'group')
         const target = reply_target || 'all'; 
+        const targetLabel = label_id || null;
 
         const query = `
             INSERT INTO whatsapp_autoreplies 
-            (user_id, keyword, response, match_type, reply_target, reply_type, media_path) 
-            VALUES (?, ?, ?, ?, ?, ?, ?)
+            (user_id, keyword, response, match_type, reply_target, reply_type, media_path, label_id) 
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
         `;
         
-        db.query(query, [ownerId, keyword, response, match_type, target, replyType, mediaPath], (err, result) => {
+        db.query(query, [ownerId, keyword, response, match_type, target, replyType, mediaPath, targetLabel], (err, result) => {
             if (err) {
                 console.error("Database Error (Insert Auto Reply):", err);
                 return res.status(500).json({ message: 'Database Error', error: err.code });
@@ -1856,12 +2232,13 @@ router.get('/autoreply', auth, async (req, res) => {
 router.put('/autoreply/:id', auth, upload.single('media'), async (req, res) => {
     try {
         const ownerId = await getStoreId(req.userId);
-        const { keyword, response, match_type, reply_target } = req.body;
+        const { keyword, response, match_type, reply_target, label_id } = req.body;
         const ruleId = req.params.id;
 
         const target = reply_target || 'all'; 
+        const targetLabel = label_id || null;
         let replyType = 'text';
-        let mediaPath = null;
+        let mediaPath = null;  
         let query = '';
         let params = [];
 
@@ -1878,15 +2255,15 @@ router.put('/autoreply/:id', auth, upload.single('media'), async (req, res) => {
 
             // Query Update DENGAN Media Baru
             query = `UPDATE whatsapp_autoreplies SET 
-                     keyword=?, response=?, match_type=?, reply_target=?, reply_type=?, media_path=? 
+                     keyword=?, response=?, match_type=?, reply_target=?, reply_type=?, media_path=?, label_id=? 
                      WHERE id=? AND user_id=?`;
-            params = [keyword, response, match_type, target, replyType, mediaPath, ruleId, ownerId];
+            params = [keyword, response, match_type, target, replyType, mediaPath, targetLabel, ruleId, ownerId];
         } else {
             // Query Update TANPA Mengubah Media (Tetap pakai yang lama)
             query = `UPDATE whatsapp_autoreplies SET 
-                     keyword=?, response=?, match_type=?, reply_target=? 
+                     keyword=?, response=?, match_type=?, reply_target=?, label_id=? 
                      WHERE id=? AND user_id=?`;
-            params = [keyword, response, match_type, target, ruleId, ownerId];
+            params = [keyword, response, match_type, target, targetLabel, ruleId, ownerId];
         }
 
         db.query(query, params, (err, result) => {
@@ -1911,8 +2288,203 @@ router.delete('/autoreply/:id', auth, async (req, res) => {
     });
 });
 
+// FITUR: AUTO WARMER V3 (MULTIPLE TASKS SUPPORT)
+// ====================================================
+const activeWarmers = {}; 
+const WARMER_DICTIONARY = require('./warmer_dictionary'); 
+const WARMER_DB_PATH = path.join(__dirname, '../data_warmers.json'); // File penyimpan state
+
+// Fungsi untuk Menyimpan Data Warmer ke Harddisk
+function saveWarmerState() {
+    try {
+        const stateToSave = {};
+        for (const ownerId in activeWarmers) {
+            stateToSave[ownerId] = {};
+            for (const jobId in activeWarmers[ownerId]) {
+                const job = activeWarmers[ownerId][jobId];
+                stateToSave[ownerId][jobId] = {
+                    accountIds: job.accountIds,
+                    delayMin: job.delayMin,
+                    delayMax: job.delayMax,
+                    maxConv: job.maxConv,
+                    restMins: job.restMins,
+                    lang: job.lang,
+                    topic: job.topic,
+                    count: job.count,
+                    activeThread: job.activeThread,
+                    activeThreadTurn: job.activeThreadTurn,
+                    activeThreadSenderA: job.activeThreadSenderA,
+                    activeThreadSenderB: job.activeThreadSenderB
+                };
+            }
+        }
+        fs.writeFileSync(WARMER_DB_PATH, JSON.stringify(stateToSave, null, 2));
+    } catch (error) {
+        console.error("Gagal menyimpan state warmer:", error.message);
+    }
+}
+
+// Fungsi untuk Memulihkan Data Warmer setelah Restart
+function loadWarmerState() {
+    try {
+        if (fs.existsSync(WARMER_DB_PATH)) {
+            const data = JSON.parse(fs.readFileSync(WARMER_DB_PATH, 'utf-8'));
+            for (const ownerId in data) {
+                activeWarmers[ownerId] = {};
+                for (const jobId in data[ownerId]) {
+                    activeWarmers[ownerId][jobId] = data[ownerId][jobId];
+                    
+                    // Resume task otomatis setelah server direstart (delay 10 detik tunggu WA Ready)
+                    console.log(`[WARMER] Memulihkan task ${jobId.slice(-4)} dari memori...`);
+                    activeWarmers[ownerId][jobId].timer = setTimeout(() => {
+                        runWarmerTask(ownerId, jobId, null); // io = null karena berjalan di background saat boot
+                    }, 10000);
+                }
+            }
+        }
+    } catch (error) {
+        console.error("Gagal memuat state warmer:", error.message);
+    }
+}
+
+function getRandomItem(arr) { return arr[Math.floor(Math.random() * arr.length)]; }
+
+async function runWarmerTask(ownerId, jobId, io) {
+    // Berhenti jika task sudah dihapus/dihentikan
+    if (!activeWarmers[ownerId] || !activeWarmers[ownerId][jobId]) return;
+    const state = activeWarmers[ownerId][jobId];
+
+    try {
+        // --- LOGIKA REST MODE ---
+        if (state.maxConv > 0 && state.count >= state.maxConv) {
+            const restMs = state.restMins * 60 * 1000;
+            if (io) io.emit('warmer:log', { ownerId, log: `<span class="text-info fw-bold">[Task ${jobId.slice(-4)}] <i class="fas fa-bed"></i> Memasuki Mode Istirahat selama ${state.restMins} menit...</span>` });
+            state.count = 0;
+            state.timer = setTimeout(() => {
+                if (io) io.emit('warmer:log', { ownerId, log: `<span class="text-success">[Task ${jobId.slice(-4)}] <i class="fas fa-play"></i> Istirahat selesai. Melanjutkan percakapan...</span>` });
+                runWarmerTask(ownerId, jobId, io);
+            }, restMs);
+            return;
+        }
+
+        // --- PROSES PERCAKAPAN (A-B-A-B) ---
+        if (!state.activeThread || state.activeThread.length === 0) {
+            const threadList = WARMER_DICTIONARY[state.lang] && WARMER_DICTIONARY[state.lang][state.topic] ? WARMER_DICTIONARY[state.lang][state.topic] : WARMER_DICTIONARY['id']['general'];
+            const randomThread = [...getRandomItem(threadList)]; 
+            
+            state.activeThreadSenderA = getRandomItem(state.accountIds);
+            let receiverId = getRandomItem(state.accountIds);
+            while (receiverId === state.activeThreadSenderA && state.accountIds.length > 1) {
+                receiverId = getRandomItem(state.accountIds);
+            }
+            state.activeThreadSenderB = receiverId;
+            state.activeThread = randomThread; 
+            state.activeThreadTurn = 'A'; 
+        }
+
+        const msg = state.activeThread.shift(); 
+        
+        const senderId = (state.activeThreadTurn === 'A') ? state.activeThreadSenderA : state.activeThreadSenderB;
+        const receiverId = (state.activeThreadTurn === 'A') ? state.activeThreadSenderB : state.activeThreadSenderA;
+
+        const senderSession = getSessionName(ownerId, senderId);
+        const receiverSession = getSessionName(ownerId, receiverId);
+        const clientSender = clients[senderSession];
+        const clientReceiver = clients[receiverSession];
+
+        if (clientSender && clientReceiver && clientSender.info && clientReceiver.info) {
+            const receiverJid = clientReceiver.info.wid._serialized;            
+            await clientSender.sendMessage(receiverJid, msg);
+            state.count++;
+            saveWarmerState();            
+            const timeStr = new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+            const logMsg = `[${timeStr}] <span class="text-warning">[Task ${jobId.slice(-4)}]</span> <b>(${senderId}) ➔ (${receiverId})</b>: "${msg}" <span class="text-muted small">(Pesan ke-${state.count})</span>`;
+            
+            if (io) io.emit('warmer:log', { ownerId, log: logMsg });
+
+            state.activeThreadTurn = (state.activeThreadTurn === 'A') ? 'B' : 'A';
+        }
+    } catch (error) {
+        if (io) io.emit('warmer:log', { ownerId, log: `<span class="text-danger">[Error Task ${jobId.slice(-4)}] ${error.message}</span>` });
+    }
+
+    // --- JEDA ANTAR PESAN ---
+    if (activeWarmers[ownerId] && activeWarmers[ownerId][jobId]) {
+        const nextDelayMs = Math.floor(Math.random() * (state.delayMax - state.delayMin + 1) + state.delayMin) * 1000;
+        state.timer = setTimeout(() => {
+            runWarmerTask(ownerId, jobId, io);
+        }, nextDelayMs);
+    }
+}
+
+router.post('/warmer/start', auth, async (req, res) => {
+    const ownerId = await getStoreId(req.userId);
+    const { accountIds, delayMin, delayMax, maxConv, restMins, lang, topic } = req.body;
+    const io = req.app.get('io'); 
+
+    if (!accountIds || accountIds.length < 2) return res.status(400).json({ message: 'Pilih minimal 2 akun WhatsApp.' });
+
+    // Buat kontainer jika belum ada
+    if (!activeWarmers[ownerId]) activeWarmers[ownerId] = {};
+
+    // Buat Unique Job ID untuk Multiple Tasks
+    const jobId = 'wrm_' + Date.now();
+
+    activeWarmers[ownerId][jobId] = {
+        accountIds,
+        delayMin: parseInt(delayMin),
+        delayMax: parseInt(delayMax),
+        maxConv: parseInt(maxConv) || 0,
+        restMins: parseInt(restMins) || 0,
+        lang: lang || 'id',
+        topic: topic || 'general',
+        count: 0,
+        timer: null
+    };
+    saveWarmerState();
+    io.emit('warmer:log', { ownerId, log: `<span class="text-success fw-bold">🚀 Memulai Task [${jobId.slice(-4)}] (Topik: ${topic.toUpperCase()} | Bahasa: ${lang.toUpperCase()})</span>` });
+
+    activeWarmers[ownerId][jobId].timer = setTimeout(() => {
+        runWarmerTask(ownerId, jobId, io);
+    }, 2000);
+
+    res.json({ success: true, message: 'Auto Warmer dijalankan!', jobId });
+});
+
+// ROUTE BARU: Stop dengan Parameter Job ID
+router.post('/warmer/stop/:jobId', auth, async (req, res) => {
+    const ownerId = await getStoreId(req.userId);
+    const { jobId } = req.params;
+    const io = req.app.get('io');
+
+    if (activeWarmers[ownerId] && activeWarmers[ownerId][jobId]) {
+        if (activeWarmers[ownerId][jobId].timer) clearTimeout(activeWarmers[ownerId][jobId].timer);
+        delete activeWarmers[ownerId][jobId];
+        saveWarmerState();
+        io.emit('warmer:log', { ownerId, log: `<span class="text-danger fw-bold">🛑 Task [${jobId.slice(-4)}] telah dihentikan.</span>` });
+        res.json({ success: true, message: 'Auto Warmer dihentikan.' });
+    } else {
+        res.json({ success: false, message: 'Task tidak ditemukan.' });
+    }
+});
+
+router.get('/warmer/status', auth, async (req, res) => {
+    const ownerId = await getStoreId(req.userId);
+    const jobs = activeWarmers[ownerId] || {};
+    
+    // Kembalikan semua task yang sedang berjalan
+    const runningJobs = Object.keys(jobs).map(k => ({
+        jobId: k,
+        accountIds: jobs[k].accountIds,
+        topic: jobs[k].topic,
+        count: jobs[k].count
+    }));
+
+    res.json({ isRunning: runningJobs.length > 0, runningJobs });
+});
+
 router.clients = clients;
 router.initClient = initClient;
-
+loadWarmerState();
 // Ekspor tunggal
 module.exports = router;

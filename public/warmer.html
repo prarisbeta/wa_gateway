@@ -1,0 +1,291 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Auto Warmer - WhatsApp Gateway</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        body { background-color: #f0f2f5; }
+        #sidebar-wrapper { min-height: 100vh; margin-left: -15rem; transition: margin .25s ease-out; background: #fff; border-right: 1px solid #dee2e6; }
+        #sidebar-wrapper .sidebar-heading { padding: 1.2rem; font-size: 1.2rem; font-weight: bold; color: #00a884; border-bottom: 1px solid #dee2e6; }
+        #sidebar-wrapper .list-group-item { border: none; padding: 1rem 1.2rem; }
+        #sidebar-wrapper .list-group-item.active { background-color: #f0f2f5; color: #00a884; font-weight: bold; border-left: 4px solid #00a884; }
+        #page-content-wrapper { width: 100%; }
+        body.sb-sidenav-toggled #sidebar-wrapper { margin-left: 0; }
+        @media (min-width: 768px) { #sidebar-wrapper { margin-left: 0; } body.sb-sidenav-toggled #sidebar-wrapper { margin-left: -15rem; } }
+        
+        .log-terminal { background-color: #1e1e1e; color: #00ff00; font-family: 'Courier New', monospace; font-size: 13px; padding: 15px; border-radius: 8px; height: 500px; overflow-y: auto; box-shadow: inset 0 0 10px rgba(0,0,0,0.5); }
+        .log-terminal p { margin-bottom: 4px; border-bottom: 1px dashed #333; padding-bottom: 2px; }
+        
+        /* UI Perbaikan: Account Box seperti di Screenshot */
+        .account-box {
+            background: #fff;
+            border: 1px solid #ced4da;
+            border-radius: 6px;
+            padding: 0;
+            max-height: 200px;
+            overflow-y: auto;
+        }
+        .account-item {
+            padding: 12px 15px;
+            border-bottom: 1px solid #eee;
+            display: flex;
+            align-items: center;
+        }
+        .account-item:last-child { border-bottom: none; }
+        .account-item input { margin-right: 15px; transform: scale(1.3); cursor: pointer; }
+        .account-item label { margin: 0; font-weight: 700; color: #333; cursor: pointer; flex: 1; }
+        
+        .form-control, .form-select { border-color: #ced4da; }
+    </style>
+</head>
+<body>
+    <div class="d-flex" id="wrapper">
+        <div id="sidebar-wrapper">
+            <div class="sidebar-heading"><img src="img/logo-sebar-pesan.png" width="200" alt="Logo" /></div>
+            <div class="list-group list-group-flush" id="sidebarMenu"></div>
+        </div>
+
+        <div id="page-content-wrapper">
+            <nav class="navbar navbar-expand-lg navbar-light bg-white border-bottom px-3">
+                <button class="btn btn-sm btn-outline-secondary" id="menu-toggle"><i class="fas fa-bars"></i></button>
+                <div class="ms-auto d-flex align-items-center gap-3">
+                    <a href="profile.html" class="fw-bold text-secondary text-decoration-none"><i class="fas fa-user-circle me-1"></i> <span id="userNameDisplay">User</span></a>
+                </div>
+            </nav>
+
+            <div class="container-fluid px-4 py-4">
+                <div class="row">
+                    <div class="col-lg-5 mb-4">
+                        <div class="card border-0 shadow-sm rounded-3 h-100">
+                            <div class="card-body p-4">
+                                
+                                <div class="d-flex justify-content-between align-items-center mb-2">
+                                    <label class="form-label text-muted fw-bold m-0">Pilih Perangkat</label>
+                                    <button class="btn btn-sm btn-link text-decoration-none p-0" onclick="selectAllAccounts()">Select All</button>
+                                </div>
+                                <div id="warmerAccountsList" class="account-box mb-4">
+                                    <div class="text-center text-muted py-3"><div class="spinner-border spinner-border-sm"></div> Memuat...</div>
+                                </div>
+
+                                <h6 class="text-muted fw-bold mb-3 border-bottom pb-2">Interval & Mode Istirahat</h6>
+                                <div class="d-flex align-items-center mb-3 text-muted">
+                                    <span class="me-2">Tunggu</span>
+                                    <input type="number" id="warmerDelayMin" class="form-control text-center bg-light" style="width: 70px;" value="10">
+                                    <span class="mx-2">Sampai</span>
+                                    <input type="number" id="warmerDelayMax" class="form-control text-center bg-light" style="width: 70px;" value="90">
+                                    <span class="ms-2">detik</span>
+                                </div>
+                                <div class="d-flex align-items-center mb-3 text-muted">
+                                    <span class="me-2">Berhenti mengirim setelah</span>
+                                    <input type="number" id="warmerMaxConv" class="form-control text-center bg-light" style="width: 80px;" value="30">
+                                    <span class="ms-2">percakapan</span>
+                                </div>
+                                <div class="d-flex align-items-center mb-4 text-muted">
+                                    <span class="me-2">Dan istirahat selama</span>
+                                    <input type="number" id="warmerRestMins" class="form-control text-center bg-light" style="width: 80px;" value="15">
+                                    <span class="ms-2">menit</span>
+                                </div>
+
+                                <h6 class="text-muted fw-bold mb-3 border-bottom pb-2">Pengaturan Percakapan</h6>
+                                <div class="row g-3 mb-4 text-muted">
+                                    <div class="col-6">
+                                        <label class="small mb-1">Pilih Bahasa</label>
+                                        <select id="warmerLang" class="form-select bg-light">
+                                            <option value="id" selected>Indonesia</option>
+                                            <option value="en">Inggris</option>
+                                        </select>
+                                    </div>
+                                    <div class="col-6">
+                                        <label class="small mb-1">Pilih Topik</label>
+                                        <select id="warmerTopic" class="form-select bg-light">
+                                            <option value="general" selected>Umum</option>
+                                            <option value="business">Business</option>
+                                            <option value="casual">Casual</option>
+                                            <option value="lifestyle">Lifestyle & Healty</option>
+                                            <option value="fashion">Fashion & Beauty</option>
+                                            <option value="hobby">Hobby & Entertainment</option>
+                                            <option value="technology">Technology & Gadget</option>
+                                        </select>
+                                    </div>
+                                </div>
+
+                                <button class="btn btn-info text-white w-100 py-2 fw-bold shadow-sm mb-4" id="btnStartWarmer" onclick="startWarmer()">Simpan & Mulai</button>
+                            
+                                <div id="activeTasksContainer"></div>
+
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="col-lg-7 mb-4">
+                        <div class="card border-0 shadow-sm rounded-3 bg-dark h-100">
+                            <div class="card-header bg-dark text-white py-3 border-secondary d-flex justify-content-between align-items-center">
+                                <span><i class="fas fa-terminal me-2"></i> Live Activity Log</span>
+                                <button class="btn btn-sm btn-outline-light" onclick="document.getElementById('logContainer').innerHTML=''"><i class="fas fa-eraser"></i> Clear</button>
+                            </div>
+                            <div class="card-body p-0">
+                                <div id="logContainer" class="log-terminal">
+                                    <p class="text-secondary">// Sistem siap. Anda dapat menjalankan beberapa tugas Warmer secara bersamaan.</p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    <script src="https://cdn.socket.io/4.7.2/socket.io.min.js"></script>
+    <script src="js/sidebar.js"></script> 
+    <script>
+        document.getElementById("menu-toggle").addEventListener("click", function(e) { e.preventDefault(); document.body.classList.toggle("sb-sidenav-toggled"); });
+        const API = '';
+        const token = localStorage.getItem('token');
+        if (!token) window.location.href = '/';
+        const socket = io(API);
+
+        document.addEventListener('DOMContentLoaded', () => {
+            document.getElementById('userNameDisplay').innerText = localStorage.getItem('username') || 'Admin';
+            loadWarmerAccounts();
+        });
+
+        socket.on('warmer:log', (data) => {
+            const logBox = document.getElementById('logContainer');
+            if (logBox.innerHTML.includes('Sistem siap')) logBox.innerHTML = '';
+            const logEntry = document.createElement('p');
+            logEntry.innerHTML = `> ${data.log}`;
+            logBox.appendChild(logEntry);
+            logBox.scrollTop = logBox.scrollHeight;
+        });
+
+        async function loadWarmerAccounts() {
+            const listDiv = document.getElementById('warmerAccountsList');
+            listDiv.innerHTML = '<div class="text-center text-muted py-3"><div class="spinner-border spinner-border-sm"></div> Memuat...</div>';
+
+            try {
+                const res = await fetch(`${API}/wa/accounts`, { 
+                    headers: { Authorization: 'Bearer ' + token } 
+                });
+                
+                // Cek jika token expired atau server error
+                if (!res.ok) throw new Error(`HTTP Error: ${res.status}`);
+                
+                const accounts = await res.json();
+                
+                // Pastikan response adalah array
+                if (!Array.isArray(accounts)) {
+                    throw new Error("Format data dari server tidak valid.");
+                }
+
+                listDiv.innerHTML = ''; // Bersihkan loading
+                const readyAccounts = accounts.filter(a => a.status === 'ready');
+                
+                if (readyAccounts.length < 2) {
+                    listDiv.innerHTML = '<div class="p-3 text-danger small"><i class="fas fa-exclamation-circle"></i> Butuh minimal 2 perangkat WA berstatus Ready. Silakan scan QR dulu.</div>';
+                    document.getElementById('btnStartWarmer').disabled = true;
+                    return;
+                }
+
+                readyAccounts.forEach(acc => {
+                    // PERBAIKAN: Konversi acc.id menjadi String agar aman dari error
+                    let safeId = String(acc.id || '');
+                    
+                    // Prioritaskan nama perangkat atau nomor, jika tidak ada, gunakan ID yang sudah aman
+                    let displayNum = acc.name || acc.number || (safeId.includes('@') ? safeId.split('@')[0] : safeId);
+                    
+                    listDiv.innerHTML += `
+                        <div class="account-item">
+                            <input class="warmer-chk" type="checkbox" value="${acc.id}" id="chk_${acc.id}">
+                            <label for="chk_${acc.id}">${displayNum}</label>
+                        </div>`;
+                });
+                
+                checkWarmerStatus();
+            } catch (e) { 
+                console.error("Error load accounts:", e);
+                // Menampilkan error aslinya agar mudah diperbaiki
+                listDiv.innerHTML = `<div class="p-3 text-danger small"><b>Gagal memuat:</b> ${e.message}<br><small>Cek console browser (F12) untuk detailnya.</small></div>`; 
+            }
+        }
+
+        function selectAllAccounts() {
+            const checkboxes = document.querySelectorAll('.warmer-chk');
+            let allChecked = Array.from(checkboxes).every(cb => cb.checked);
+            checkboxes.forEach(cb => cb.checked = !allChecked); 
+        }
+
+        async function checkWarmerStatus() {
+            const res = await fetch(`${API}/wa/warmer/status`, { headers: { Authorization: 'Bearer ' + token } });
+            const data = await res.json();
+            
+            const tasksContainer = document.getElementById('activeTasksContainer');
+            if (data.isRunning && data.runningJobs.length > 0) {
+                let html = '<h6 class="text-muted fw-bold mb-3 border-bottom pb-2">Active Warmer Tasks</h6>';
+                data.runningJobs.forEach(job => {
+                    html += `
+                    <div class="d-flex justify-content-between align-items-center bg-white border shadow-sm p-3 rounded mb-2">
+                        <div>
+                            <span class="badge bg-primary me-2">Task: ${job.jobId.slice(-4)}</span>
+                            <small class="fw-bold">${job.accountIds.length} Akun Terhubung</small><br>
+                            <small class="text-muted"><i class="fas fa-comments"></i> Topik: ${job.topic}</small>
+                        </div>
+                        <button class="btn btn-sm btn-outline-danger" onclick="stopWarmer('${job.jobId}')" title="Stop Task"><i class="fas fa-stop"></i></button>
+                    </div>`;
+                });
+                tasksContainer.innerHTML = html;
+            } else {
+                tasksContainer.innerHTML = '';
+            }
+        }
+
+        async function startWarmer() {
+            const accountIds = Array.from(document.querySelectorAll('.warmer-chk:checked')).map(cb => cb.value);
+            
+            const delayMin = document.getElementById('warmerDelayMin').value;
+            const delayMax = document.getElementById('warmerDelayMax').value;
+            const maxConv = document.getElementById('warmerMaxConv').value;
+            const restMins = document.getElementById('warmerRestMins').value;
+            const lang = document.getElementById('warmerLang').value;
+            const topic = document.getElementById('warmerTopic').value;
+
+            if (accountIds.length < 2) return Swal.fire('Perhatian', 'Centang minimal 2 perangkat!', 'warning');
+            if (parseInt(delayMin) >= parseInt(delayMax)) return Swal.fire('Perhatian', 'Wait To (Max) harus lebih besar dari Min.', 'warning');
+
+            const btn = document.getElementById('btnStartWarmer');
+            btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Saving...';
+            btn.disabled = true;
+
+            try {
+                const payload = { accountIds, delayMin, delayMax, maxConv, restMins, lang, topic };
+                const res = await fetch(`${API}/wa/warmer/start`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
+                    body: JSON.stringify(payload)
+                });
+                
+                if (res.ok) {
+                    // Uncheck all after success start to prepare for a new task
+                    document.querySelectorAll('.warmer-chk').forEach(cb => cb.checked = false);
+                    checkWarmerStatus();
+                } else Swal.fire('Gagal', 'Terjadi kesalahan sistem', 'error');
+            } catch(e) {}
+            
+            btn.innerHTML = 'Save & Start';
+            btn.disabled = false;
+        }
+
+        async function stopWarmer(jobId) {
+            const res = await fetch(`${API}/wa/warmer/stop/${jobId}`, { 
+                method: 'POST', 
+                headers: { Authorization: 'Bearer ' + token } 
+            });
+            if (res.ok) checkWarmerStatus();
+        }
+    </script>
+</body>
+</html>

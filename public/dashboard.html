@@ -261,7 +261,8 @@
             loadAccounts();
             setTimeout(() => { 
                 closeQR(); 
-                autoGrabContacts(data.accountId); // Panggil fungsi Auto Grab
+                grabContacts(data.accountId);
+                grabGroups(data.accountId)
             }, 1500);
         });
 
@@ -285,45 +286,11 @@
             localStorage.setItem('credits', data.credits); // Update storage
         });
 
-        async function autoGrabContacts(id) {
-            try {
-                // Tampilkan popup loading sinkronisasi
-                Swal.fire({
-                    title: 'Menyinkronkan Kontak...',
-                    text: 'Sedang menarik data kontak dari WhatsApp Anda. Mohon tunggu sebentar.',
-                    allowOutsideClick: false,
-                    didOpen: () => { Swal.showLoading(); }
-                });
-
-                const res = await fetch(`${API}/wa/grab-contacts/${id}`, { 
-                    method: 'POST', 
-                    headers: { Authorization: 'Bearer ' + token } 
-                });
-                
-                const result = await res.json();
-                
-                // Jika proses grab sukses
-                if (res.ok && result.success !== false) {
-                    Swal.fire({
-                        icon: 'success',
-                        title: 'Sinkronisasi Selesai!',
-                        text: `${result.saved} kontak berhasil disimpan ke database.`,
-                        timer: 3000
-                    });
-                } else {
-                    // Jika gagal (misal karena limit)
-                    Swal.fire('Info', result.message || 'Proses sinkronisasi selesai dengan catatan.', 'info');
-                }
-            } catch (e) {
-                console.error(e);
-                Swal.fire('Error', 'Gagal koneksi ke server saat mencoba menyinkronkan kontak.', 'error');
-            }
-        }
-        
-            // 1. Inisialisasi Meta App
-            window.fbAsyncInit = function() {
+       
+        // 1. Inisialisasi Meta App
+        window.fbAsyncInit = function() {
             FB.init({
-                appId            : '1578949816740885', // GANTI DENGAN APP ID META DEVELOPER ANDA
+                appId            : '1709169130492317', // GANTI DENGAN APP ID META DEVELOPER ANDA
                 autoLogAppEvents : true,
                 xfbml            : true,
                 version          : 'v19.0'
@@ -650,24 +617,90 @@
             }
         }
 
-        async function grabContacts(id) {
-            if (!confirm('Ambil semua kontak?')) return;
-            alert('Sedang memproses...');
+        async function grabGroups(accountId) {
+            Swal.fire({
+                title: 'Menarik Grup...',
+                html: 'Mencari daftar grup yang Anda ikuti.<br>Mohon tunggu sebentar.',
+                allowOutsideClick: false,
+                didOpen: () => Swal.showLoading()
+            });
+
             try {
-                const res = await fetch(`${API}/wa/grab-contacts/${id}`, { method: 'POST', headers: { Authorization: 'Bearer ' + token } });
-                const result = await res.json();
-                alert(`Selesai! ${result.total_grabbed} kontak diambil.`);
-            } catch (e) { alert('Error koneksi'); }
+                const res = await fetch(`${API}/wa/grab-groups/${accountId}`, {
+                    method: 'POST',
+                    headers: { 
+                        'Content-Type': 'application/json',
+                        Authorization: 'Bearer ' + localStorage.getItem('token') 
+                    }
+                });
+                const data = await res.json();
+
+                if (res.ok) {
+                    // Karena struktur response grab-groups sedikit berbeda (tidak pakai boolean success)
+                    if (data.total_grabbed > 0) {
+                        Swal.fire({
+                            title: 'Grab Grup Selesai!',
+                            html: `
+                                <div class="text-start bg-light p-3 rounded mt-2">
+                                    <b>Total Grup Ditemukan:</b> ${data.total_grabbed} grup<br>
+                                    <b>Disimpan/Diperbarui:</b> ${data.inserted_or_updated} data<br>
+                                </div>
+                            `,
+                            icon: 'success'
+                        });
+                    } else {
+                        Swal.fire('Info', data.message || 'Tidak ada grup yang ditemukan di WhatsApp ini.', 'info');
+                    }
+                } else {
+                    Swal.fire('Gagal', data.message || 'Gagal menarik grup.', 'error');
+                }
+            } catch (error) {
+                console.error(error);
+                Swal.fire('Error', 'Terjadi kesalahan jaringan saat menarik grup.', 'error');
+            }
         }
 
-        async function grabGroups(id) {
-            if (!confirm('Ambil semua Grup?')) return;
-            alert('Sedang memproses...');
+        async function grabContacts(accountId) {
+            Swal.fire({
+                title: 'Menarik Kontak...',
+                html: 'Menghubungi WhatsApp dan menarik data kontak dari HP Anda.<br>Mohon tunggu sebentar.',
+                allowOutsideClick: false,
+                didOpen: () => Swal.showLoading()
+            });
+
             try {
-                const res = await fetch(`${API}/wa/grab-groups/${id}`, { method: 'POST', headers: { Authorization: 'Bearer ' + token } });
-                const result = await res.json();
-                alert(`Selesai! ${result.total_grabbed} grup diambil.`);
-            } catch (e) { alert('Error koneksi'); }
+                const res = await fetch(`${API}/wa/grab-contacts/${accountId}`, {
+                    method: 'POST',
+                    headers: { 
+                        'Content-Type': 'application/json',
+                        Authorization: 'Bearer ' + localStorage.getItem('token') 
+                    }
+                });
+                const data = await res.json();
+
+                if (res.ok && data.success) {
+                    Swal.fire({
+                        title: 'Grab Kontak Selesai!',
+                        html: `
+                            ${data.message}<br><br>
+                            <div class="text-start bg-light p-3 rounded mt-2">
+                                <b>Ditemukan:</b> ${data.total_found} kontak di HP<br>
+                                <b>Tersimpan:</b> ${data.saved} kontak ke database<br>
+                                <b>Dilewati:</b> ${data.skipped} kontak<br>
+                            </div>
+                            <div class="text-danger small mt-2 mt-1">
+                                ${data.note || ''}
+                            </div>
+                        `,
+                        icon: 'success'
+                    });
+                } else {
+                    Swal.fire('Info', data.message || 'Tidak ada kontak yang berhasil ditarik.', 'info');
+                }
+            } catch (error) {
+                console.error(error);
+                Swal.fire('Error', 'Terjadi kesalahan jaringan saat menarik kontak.', 'error');
+            }
         }
 
         function logout() { 
