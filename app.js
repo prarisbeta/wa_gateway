@@ -55,6 +55,7 @@ app.use('/widget', require('./routes/widget'));
 app.use('/api/payment', require('./routes/payment'));
 app.use('/api/followup', require('./routes/followup'));
 app.use('/api/templates', require('./routes/template'));
+app.use('/instagram', require('./routes/instagram'));
 // PERBAIKAN: Gunakan 'wa' langsung karena itu adalah router
 app.use('/wa', wa); 
 

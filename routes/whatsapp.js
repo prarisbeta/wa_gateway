@@ -65,6 +65,15 @@ async function initClient(req, accountId) {
     const sessionName = `wa_${req.userId}_${accountId}`;
 
     if (clients[sessionName]) return;
+    const lockFilePath = path.join(__dirname, '../.wwebjs_auth', `session-${sessionName}`, 'SingletonLock');
+    if (fs.existsSync(lockFilePath)) {
+        try {
+            fs.unlinkSync(lockFilePath);
+            console.log(`[${sessionName}] Lock file dihapus untuk mencegah error running browser.`);
+        } catch (e) {
+            console.error(`[${sessionName}] Gagal hapus lock file.`);
+        }
+    }
 
     const client = new Client({
         authStrategy: new LocalAuth({ clientId: sessionName }),
@@ -151,6 +160,10 @@ async function initClient(req, accountId) {
 
     client.on('message', async (msg) => {
         try {
+            // ⛔️ FILTER BARU: Abaikan pesan dari Akun Resmi WhatsApp (+0)
+            if (msg.from === '0@c.us' || msg.from === '0@s.whatsapp.net' || msg.from.startsWith('0@')) {
+                return;
+            }
             // ⛔️ FILTER: Abaikan status update dan broadcast messages
             if (msg.isStatus || msg.from === 'status@broadcast') {
                 return; 
@@ -1377,6 +1390,7 @@ router.get('/logs/summary', auth, async (req, res) => {
                   AND recipient_number NOT LIKE '%@newsletter%' 
                   AND recipient_number NOT LIKE '%@broadcast%'
                   AND recipient_number NOT LIKE '%@lid%'
+                  AND recipient_number NOT LIKE '0@%'
                 GROUP BY recipient_number, account_id
             )
             AND t2.user_id = ?
@@ -2167,6 +2181,119 @@ router.post('/v1/send-message', async (req, res) => {
     });
 });
 
+router.get('/link-preview', auth, async (req, res) => {
+    const targetUrl = req.query.url;
+    if (!targetUrl) return res.status(400).json({ error: 'URL is required' });
+
+    try {
+        // Menggunakan fetch bawaan Node.js (Pastikan Node.js versi 18+)
+        // Spoofing User-Agent sebagai WhatsApp Bot agar website mau memberikan Meta Image
+        const response = await fetch(targetUrl, {
+            headers: { 'User-Agent': 'WhatsApp/2.21.12.21 A' },
+            timeout: 5000 // Maksimal 5 detik agar server tidak hang
+        });
+        
+        const html = await response.text();
+        
+        // Regex sederhana untuk mengekstrak <meta property="og:...">
+        const getMeta = (prop) => {
+            const match = html.match(new RegExp(`<meta[^>]*property=['"]og:${prop}['"][^>]*content=['"]([^'"]+)['"]`, 'i')) ||
+                          html.match(new RegExp(`<meta[^>]*content=['"]([^'"]+)['"][^>]*property=['"]og:${prop}['"]`, 'i'));
+            return match ? match[1] : null;
+        };
+
+        const title = getMeta('title') || html.match(/<title>([^<]*)<\/title>/i)?.[1] || '';
+        const description = getMeta('description') || '';
+        const image = getMeta('image') || '';
+
+        res.json({ title, description, image, url: targetUrl });
+    } catch (e) {
+        res.status(500).json({ error: 'Failed to fetch metadata' });
+    }
+});
+
+// FITUR BARU: GET INFO ANGGOTA GRUP (FIXED EVALUATE ERROR)
+router.get('/group-info/:accountId/:groupId', auth, async (req, res) => {
+    const ownerId = await getStoreId(req.userId);
+    const { accountId, groupId } = req.params;
+    
+    const sessionName = getSessionName(ownerId, accountId);
+    const client = clients[sessionName];
+
+    // 1. PERBAIKAN: Gunakan client.info sebagai indikator bahwa WA benar-benar siap
+    // Jangan gunakan client.pupPage karena properti internal tersebut seringkali disembunyikan oleh library
+    if (!client || !client.info) {
+        return res.status(400).json({ error: 'WhatsApp belum siap atau sedang proses restart' });
+    }
+
+    try {
+        const chat = await client.getChatById(groupId);
+        if (!chat || !chat.isGroup) return res.status(404).json({ error: 'Bukan grup' });
+
+        // 2. Batasi cukup 10 peserta pertama saja agar UI cepat merespons dan browser tidak hang
+        const participantsToProcess = chat.participants.slice(0, 10); 
+        const names = [];
+        const myWId = client.info.wid._serialized;
+
+        // 3. Eksekusi secara BERURUTAN (Satu per satu)
+        for (const p of participantsToProcess) {
+            const pId = p.id._serialized;
+            
+            // Jika itu adalah nomor bot kita sendiri
+            if (pId === myWId) {
+                names.push('Anda');
+                continue;
+            }
+            
+            try {
+                const contact = await client.getContactById(pId);
+                if (contact && (contact.name || contact.pushname)) {
+                    names.push(contact.name || contact.pushname);
+                } else {
+                    names.push(`+${p.id.user}`);
+                }
+            } catch (e) {
+                // Fallback aman jika gagal membaca profil
+                names.push(`+${p.id.user}`);
+            }
+        }
+
+        // Jika anggota grup lebih dari 10, tambahkan indikator sisa angkanya
+        if (chat.participants.length > 10) {
+            names.push(`dan ${chat.participants.length - 10} lainnya...`);
+        }
+
+        res.json({ participants: names.join(', ') });
+    } catch (error) {
+        console.error("Gagal load info grup:", error.message);
+        res.status(500).json({ error: 'Gagal memproses data grup' });
+    }
+});
+
+// FITUR BARU: GET LABEL KONTAK INDIVIDU (UNTUK INBOX)
+router.get('/contact-labels/:accountId/:number', auth, async (req, res) => {
+    const ownerId = await getStoreId(req.userId);
+    const { number } = req.params;
+
+    // Bersihkan nomor (hilangkan @c.us) agar cocok dengan database
+    const cleanNumber = number.replace(/\D/g, '');
+
+    const query = `
+        SELECT l.name 
+        FROM whatsapp_contact_labels cl
+        JOIN whatsapp_labels l ON cl.label_id = l.id
+        WHERE cl.contact_number = ? AND l.user_id = ?
+    `;
+
+    db.query(query, [cleanNumber, ownerId], (err, rows) => {
+        if (err) return res.status(500).json({ error: err.message });
+        
+        // Ekstrak hanya array nama-nama labelnya
+        const labels = rows.map(r => r.name);
+        res.json({ labels });
+    });
+});
+
 // 1. TAMBAH AUTO REPLY BARU
 router.post('/autoreply', auth, upload.single('media'), async (req, res) => {
     try {
@@ -2482,6 +2609,33 @@ router.get('/warmer/status', auth, async (req, res) => {
 
     res.json({ isRunning: runningJobs.length > 0, runningJobs });
 });
+
+// PENCEGAH ZOMBIE PROCESS CHROME (GRACEFUL SHUTDOWN)
+// Menutup semua browser WA saat PM2 di-restart
+// ==========================================
+const cleanupAndExit = async () => {
+    console.log('\n[SERVER] Mematikan aplikasi. Menutup semua sesi browser WhatsApp...');
+    const promises = [];
+    
+    for (const session in clients) {
+        if (clients[session]) {
+            console.log(`[SERVER] Menutup browser untuk sesi: ${session}`);
+            promises.push(clients[session].destroy().catch(() => {}));
+        }
+    }
+    
+    // Tunggu maksimal 5 detik agar semua browser tertutup
+    const timeout = new Promise((resolve) => setTimeout(resolve, 5000));
+    await Promise.race([Promise.all(promises), timeout]);
+    
+    console.log('[SERVER] Selesai membersihkan browser. Keluar dari proses.');
+    process.exit(0);
+};
+
+// Tangkap sinyal kill dari terminal atau PM2
+process.on('SIGINT', cleanupAndExit);
+process.on('SIGTERM', cleanupAndExit);
+process.on('SIGUSR2', cleanupAndExit); // Untuk Nodemon
 
 router.clients = clients;
 router.initClient = initClient;

@@ -365,19 +365,42 @@
 
         async function loadLabelsForForm() {
             try {
-                const res = await fetch(`${API}/wa/labels`, { headers: { Authorization: 'Bearer ' + token } });
-                const labels = await res.json();
-
-                const select = document.getElementById('labelTarget');
-                select.innerHTML = '<option value="">-- Jangan Simpan --</option>';
-
-                labels.forEach(label => {
-                    select.innerHTML += `<option value="${label.id}">${label.name}</option>`;
+                const res = await fetch(`${API}/labels`, { 
+                    headers: { Authorization: 'Bearer ' + token } 
                 });
+                
+                // 1. Ambil data mentah (raw text) terlebih dahulu dari server
+                const rawText = await res.text();
+                
+                let labels;
+                try {
+                    // 2. Coba konversi teks mentah tersebut menjadi JSON
+                    labels = JSON.parse(rawText);
+                } catch (parseError) {
+                    // 3. JIKA GAGAL (Kena error "unexpected character"):
+                    // Berarti server mengirimkan HTML/Pesan Error. Kita cetak aslinya ke console!
+                    console.error("❌ BUKAN JSON! Server mengirimkan balasan ini:", rawText.substring(0, 200) + "...");
+                    return; // Hentikan fungsi agar tidak crash
+                }
+
+                // 4. Jika berhasil diubah jadi JSON, masukkan ke dropdown
+                const select = document.getElementById('labelTarget');
+                
+                // Pastikan elemen dropdown benar-benar ada di halaman HTML Anda
+                if (select) { 
+                    select.innerHTML = '<option value="">-- Jangan Simpan --</option>';
+                    labels.forEach(label => {
+                        select.innerHTML += `<option value="${label.id}">${label.name}</option>`;
+                    });
+                } else {
+                    console.warn("⚠️ Elemen dropdown dengan id 'labelTarget' tidak ditemukan di form HTML Anda.");
+                }
+                
             } catch (e) {
-                console.error("Gagal memuat label", e);
+                console.error("Gagal melakukan permintaan ke server:", e);
             }
         }
+
         // --- FUNGSI SIMPAN (CREATE / UPDATE) ---
         async function saveReply(e) {
             e.preventDefault();

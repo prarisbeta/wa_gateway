@@ -167,6 +167,57 @@
             background-color: #f5f6f6;
         }
 
+        .link-preview-card {
+            background-color: #f0f2f5;
+            border-radius: 8px;
+            overflow: hidden;
+            margin-top: 6px;
+            border: 1px solid rgba(0,0,0,0.1);
+            display: block;
+            text-decoration: none;
+            transition: opacity 0.2s;
+            max-width: 320px;
+        }
+        .link-preview-card:hover {
+            opacity: 0.9;
+        }
+        .link-preview-img {
+            width: 100%;
+            height: 150px;
+            object-fit: cover;
+            border-bottom: 1px solid rgba(0,0,0,0.05);
+            display: block;
+            background: #e9ecef;
+        }
+        .link-preview-content {
+            padding: 10px 12px;
+        }
+        .link-preview-title {
+            font-weight: 600;
+            font-size: 13px;
+            line-height: 1.3;
+            color: #111b21;
+            display: -webkit-box;
+            -webkit-line-clamp: 2;
+            -webkit-box-orient: vertical;
+            overflow: hidden;
+        }
+        .link-preview-desc {
+            font-size: 12px;
+            color: #667781;
+            margin-top: 4px;
+            display: -webkit-box;
+            -webkit-line-clamp: 2;
+            -webkit-box-orient: vertical;
+            overflow: hidden;
+        }
+        .link-preview-domain {
+            font-size: 11px;
+            color: #8696a0;
+            margin-top: 6px;
+            text-transform: lowercase;
+        }
+
         /* --- FITUR REACTION EMOJI --- */
         .reaction-row {
             background-color: #f0f2f5;
@@ -1108,29 +1159,10 @@
         function formatMessageText(text) {
             if (!text) return '';
             
-            // Escape HTML dulu
+            // 1. Escape HTML dulu untuk keamanan
             let formatted = escapeHtml(text);
             
-            // FORMAT WHATSAPP: Bintang (*), Underscore (_), Tilde (~)
-            formatted = formatted.replace(/\*(.*?)\*/g, '<strong>$1</strong>');
-            formatted = formatted.replace(/_(.*?)_/g, '<em>$1</em>');
-            formatted = formatted.replace(/~(.*?)~/g, '<del>$1</del>');
-            
-            // Convert line breaks to <br>
-            formatted = formatted.replace(/\n/g, '<br>');
-            
-            // Regex untuk mendeteksi mention
-            formatted = formatted.replace(/@([^<\s][^<\n]*?)(?=\s|$|<|br|,|\.|:|;|!|\?)/g, (match, name) => {
-                const trimmedName = name.trim();
-                const contact = findContactByName(trimmedName);
-                if (contact) {
-                    return `<span class="mention clickable-mention" onclick="openChatFromMention('${contact.number}', '${contact.name.replace(/'/g, "\\'")}')" title="Klik untuk chat dengan ${contact.name}">${match}</span>`;
-                } else {
-                    return `<span class="mention">${match}</span>`;
-                }
-            });
-            
-            // Convert URLs to links
+            // 2. [DIPERBAIKI] PROSES URL / LINK TERLEBIH DAHULU
             formatted = formatted.replace(/(https?:\/\/[^\s<]+)/g, url => {
                 if (url.includes('teams.microsoft.com')) {
                     return `<div class="meeting-link">
@@ -1138,11 +1170,31 @@
                         <div class="meeting-info">Meeting ID dan Passcode tersedia</div>
                     </div>`;
                 }
-                return `<a href="${url}" target="_blank" class="message-link">${url}</a>`;
+                // Kembalikan link asli ditambah kontainer KOSONG untuk tempat Preview Card nanti
+                return `<div class="url-preview-container mb-1" data-url="${url}"></div><a href="${url}" target="_blank" class="message-link">${url}</a>`;
+            });
+            // 3. BARU PROSES FORMATTING WHATSAPP: Bintang (*), Underscore (_), Tilde (~)
+            // Kita tambahkan regex lookaround agar tidak merusak tag HTML <a> yang sudah dibuat di step 2
+            formatted = formatted.replace(/(?<!<[^>]*)\*(.*?)\*(?![^<]*>)/g, '<strong>$1</strong>');
+            formatted = formatted.replace(/(?<!<[^>]*)_(.*?)_(?![^<]*>)/g, '<em>$1</em>');
+            formatted = formatted.replace(/(?<!<[^>]*)~(.*?)~(?![^<]*>)/g, '<del>$1</del>');
+            
+            // 4. Convert line breaks to <br>
+            formatted = formatted.replace(/\n/g, '<br>');
+            
+            // 5. Regex untuk mendeteksi mention (@nama) yang sudah diperbaiki sebelumnya
+            formatted = formatted.replace(/(^|\s|<br>|>)@([^<\s][^<\n]*?)(?=\s|$|<|br|,|\.|:|;|!|\?)/g, (match, prefix, name) => {
+                const trimmedName = name.trim();
+                const contact = findContactByName(trimmedName);
+                
+                if (contact) {
+                    return `${prefix}<span class="mention clickable-mention" onclick="openChatFromMention('${contact.number}', '${contact.name.replace(/'/g, "\\'")}')" title="Klik untuk chat dengan ${contact.name}">@${name}</span>`;
+                } else {
+                    return `${prefix}<span class="mention">@${name}</span>`;
+                }
             });
 
-            // PERBAIKAN BUG: Menggunakan Negative Lookbehind & Lookahead
-            // Memastikan regex HANYA memformat nomor telepon jika tidak diapit oleh tanda kutip (' atau ") dari HTML sebelumnya
+            // 6. Regex deteksi nomor telepon
             formatted = formatted.replace(/(?<!['"\d])(?:(?:\+?62)|0)[2-9]\d{7,12}(?!['"\d])/g, match => {
                 const cleanNum = match.replace(/\D/g, '');
                 return `<span class="badge bg-light text-primary border border-primary clickable-mention" onclick="openChatFromNumber('${cleanNum}')" title="Kirim pesan ke ${match}"><i class="fab fa-whatsapp"></i> ${match}</span>`;
@@ -1349,7 +1401,7 @@
             selectedAccountId = accountId;
             const isGroup = number.includes('@g.us');
             
-            // Update header
+            // Update header avatar & placeholder
             const chatHeader = document.querySelector('.chat-main .d-flex.align-items-center');
             if (chatHeader) {
                 const avatarIcon = chatHeader.querySelector('.bg-secondary');
@@ -1361,20 +1413,73 @@
             
             document.getElementById('msgInput').placeholder = isGroup ? 'Ketik pesan ke grup...' : 'Ketik pesan...';
             
-            // Update chat list
+            // Show chat window & set Nama Chat
+            document.getElementById('welcomeScreen').classList.add('d-none');
+            document.getElementById('inputArea').style.display = 'flex';
+            document.getElementById('chatWindow').classList.add('active');
+            document.getElementById('activeChatName').innerText = displayName || number;
+            
+            // ========================================================
+            // PERBAIKAN: GANTI ID GRUP JADI NAMA ANGGOTA (PARTISIPAN)
+            // ========================================================
+            const numberLabel = document.getElementById('activeChatNumber');
+            if (isGroup) {
+                numberLabel.innerText = 'Memuat anggota grup...';
+                numberLabel.title = '';
+                
+                fetch(`${API}/wa/group-info/${accountId}/${number}`, {
+                    headers: { Authorization: 'Bearer ' + token }
+                })
+                .then(res => res.json())
+                .then(data => {
+                    if (data.participants && selectedNumber === number) {
+                        numberLabel.innerText = truncateText(data.participants, 70); // Batasi tampilan layar (70 huruf)
+                        numberLabel.title = data.participants; // Hover mouse untuk melihat full list
+                    }
+                })
+                .catch(err => {
+                    if (selectedNumber === number) numberLabel.innerText = number;
+                });
+            } else {
+                // Jika obrolan personal, tetap tampilkan nomor telepon
+                const displayNum = number.split('@')[0];
+                numberLabel.innerHTML = `+${displayNum} <span class="text-muted ms-2" style="font-size:10px;"><i class="fas fa-spinner fa-spin"></i> Cek List...</span>`;
+                numberLabel.title = number;
+
+                const cleanNum = number.replace(/\D/g, ''); // Ambil angkanya saja
+                
+                fetch(`${API}/wa/contact-labels/${accountId}/${cleanNum}`, {
+                    headers: { Authorization: 'Bearer ' + token }
+                })
+                .then(res => res.json())
+                .then(data => {
+                    if (selectedNumber === number) { // Pastikan user belum klik chat lain
+                        if (data.labels && data.labels.length > 0) {
+                            // Cetak label menjadi kotak kuning (badge)
+                            const labelBadges = data.labels.map(l => 
+                                `<span class="badge bg-warning text-dark border border-warning-subtle ms-1" style="font-size: 10px; font-weight: 500;"><i class="fas fa-tag"></i> ${l}</span>`
+                            ).join('');
+                            
+                            numberLabel.innerHTML = `<span class="text-muted">+${displayNum}</span> ${labelBadges}`;
+                        } else {
+                            // Jika tidak masuk list apapun, kembalikan ke nomor biasa
+                            numberLabel.innerHTML = `<span class="text-muted">+${displayNum}</span>`;
+                        }
+                    }
+                })
+                .catch(err => {
+                    if (selectedNumber === number) numberLabel.innerText = `+${displayNum}`;
+                });
+            }
+            // ========================================================
+            
+            // Update chat list (Hapus notifikasi belum dibaca)
             const chatIndex = rawChatData.findIndex(c => c.recipient_number === number && c.account_id == accountId);
             if (chatIndex !== -1) {
                 rawChatData[chatIndex].unread_count = 0;
                 rawChatData[chatIndex].is_read = 1;
             }
             displayChats(rawChatData);
-            
-            // Show chat window
-            document.getElementById('welcomeScreen').classList.add('d-none');
-            document.getElementById('inputArea').style.display = 'flex';
-            document.getElementById('activeChatName').innerText = displayName || number;
-            document.getElementById('activeChatNumber').innerText = number;
-            document.getElementById('chatWindow').classList.add('active');
             
             // Load messages
             try {
@@ -1514,9 +1619,51 @@
                         ${msgTime} ${statusIcon} 
                     </div>
                 </div>`;
-            }).join('');
+            }).join('');            
+            box.scrollTop = box.scrollHeight;            
+            generateLinkPreviews();
+        }
+
+        // --- FUNGSI GENERATOR LINK PREVIEW ---
+        function generateLinkPreviews() {
+            // Cari semua kontainer preview yang belum di-load
+            const containers = document.querySelectorAll('.url-preview-container:not(.loaded)');
             
-            box.scrollTop = box.scrollHeight;
+            containers.forEach(async (container) => {
+                container.classList.add('loaded'); // Tandai agar tidak di-load berulang kali
+                const url = container.getAttribute('data-url');
+                
+                try {
+                    // Minta backend mengambil gambar dan judul dari URL tersebut
+                    const res = await fetch(`${API}/wa/link-preview?url=${encodeURIComponent(url)}`, {
+                        headers: { Authorization: 'Bearer ' + token }
+                    });
+                    
+                    const data = await res.json();
+                    
+                    // Jika website memberikan gambar atau judul, cetak HTML kartunya!
+                    if (data.title || data.image) {
+                        const domain = new URL(url).hostname.replace('www.', '');
+                        
+                        container.innerHTML = `
+                            <a href="${url}" target="_blank" class="link-preview-card shadow-sm">
+                                ${data.image ? `<img src="${data.image}" class="link-preview-img" onerror="this.style.display='none'">` : ''}
+                                <div class="link-preview-content">
+                                    <div class="link-preview-title">${data.title || domain}</div>
+                                    ${data.description ? `<div class="link-preview-desc">${data.description}</div>` : ''}
+                                    <div class="link-preview-domain"><i class="fas fa-link me-1"></i> ${domain}</div>
+                                </div>
+                            </a>
+                        `;
+                        // Scroll otomatis ke bawah lagi jika gambar sudah muncul
+                        const box = document.getElementById('messageBox');
+                        box.scrollTop = box.scrollHeight;
+                    }
+                } catch(e) {
+                    // Jika gagal fetch (misal diblokir Instagram), biarkan kosong (hanya link biru biasa)
+                    console.log('No preview available for:', url);
+                }
+            });
         }
 
         function openChatFromMention(number, name) {

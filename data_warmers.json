@@ -1,23 +1,27 @@
 {
-  "11": {
-    "wrm_1772888610238": {
+  "11": {},
+  "13": {
+    "wrm_1773124553550": {
       "accountIds": [
-        "4",
-        "5"
+        "11",
+        "12"
       ],
       "delayMin": 10,
       "delayMax": 90,
       "maxConv": 30,
       "restMins": 15,
       "lang": "id",
-      "topic": "hobby",
-      "count": 12,
+      "topic": "casual",
+      "count": 23,
       "activeThread": [
-        "Oh pantes, makasih suhu masukannya"
+        "Makan manis2 mulu sih lu",
+        "Iya nih kapok gw",
+        "Coba minum mefinal",
+        "Udah tadi, mendingan sih dikit"
       ],
-      "activeThreadTurn": "B",
-      "activeThreadSenderA": "5",
-      "activeThreadSenderB": "4"
+      "activeThreadTurn": "A",
+      "activeThreadSenderA": "11",
+      "activeThreadSenderB": "12"
     }
   }
 }
