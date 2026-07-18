@@ -6,7 +6,20 @@ const auth = require('../middleware/authMiddleware');
 // =========================================================================
 // KONFIGURASI WEBHOOK META
 // =========================================================================
-const VERIFY_TOKEN = "KhszGN64e0EMMjf"; // Token verifikasi Webhook Meta
+const VERIFY_TOKEN = process.env.IG_VERIFY_TOKEN || "KhszGN64e0EMMjf"; // Token verifikasi Webhook Meta
+
+// Helper: jika login sebagai Agent, gunakan ID Owner (sama dengan whatsapp.js)
+async function getStoreId(userId) {
+    return new Promise((resolve, reject) => {
+        db.query('SELECT id, role, parent_id FROM users WHERE id = ?', [userId], (err, rows) => {
+            if (err) return reject(err);
+            if (!rows.length) return resolve(userId);
+            const user = rows[0];
+            if (user.role === 'agent' && user.parent_id) resolve(user.parent_id);
+            else resolve(userId);
+        });
+    });
+}
 
 // 1. WEBHOOK GET (Untuk Verifikasi dari Dashboard Meta Developer)
 router.get('/webhook', (req, res) => {
@@ -84,15 +97,24 @@ router.post('/webhook', (req, res) => {
 // 3. API KIRIM BALASAN (Dari Dashboard / Inbox ke Instagram) - [DIPERBAIKI UNTUK SAAS]
 // =========================================================================
 router.post('/send', auth, async (req, res) => {
-    const { ig_user_id, message } = req.body; 
-    const ownerId = req.userId; // Dapatkan dari token login
+    const { ig_user_id, message, account_id } = req.body;
+    const ownerId = await getStoreId(req.userId); // Dukungan Agent: pakai ID Owner
 
     if (!ig_user_id || !message) {
         return res.status(400).json({ message: 'Target IG ID dan pesan wajib diisi' });
     }
 
     // [PENTING] AMBIL TOKEN DINAMIS DARI DATABASE BERDASARKAN USER YANG LOGIN
-    db.query(`SELECT id, access_token, ig_account_id FROM instagram_accounts WHERE user_id = ? LIMIT 1`, [ownerId], async (err, rows) => {
+    // Jika account_id dikirim dari Inbox, pakai akun IG tersebut (multi-akun IG)
+    let query = `SELECT id, access_token, ig_account_id FROM instagram_accounts WHERE user_id = ?`;
+    const params = [ownerId];
+    if (account_id) {
+        query += ` AND id = ?`;
+        params.push(account_id);
+    }
+    query += ` LIMIT 1`;
+
+    db.query(query, params, async (err, rows) => {
         if (err || rows.length === 0) {
             return res.status(403).json({ success: false, message: 'Anda belum menghubungkan akun Instagram Bisnis.' });
         }

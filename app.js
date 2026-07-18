@@ -56,6 +56,7 @@ app.use('/api/payment', require('./routes/payment'));
 app.use('/api/followup', require('./routes/followup'));
 app.use('/api/templates', require('./routes/template'));
 app.use('/instagram', require('./routes/instagram'));
+app.use('/meta', require('./routes/meta_api'));
 // PERBAIKAN: Gunakan 'wa' langsung karena itu adalah router
 app.use('/wa', wa); 
 
@@ -82,7 +83,8 @@ setTimeout(() => {
         `SELECT ws.account_id, ws.user_id, wa.user_id as owner_id
          FROM whatsapp_sessions ws
          JOIN whatsapp_accounts wa ON ws.account_id = wa.id
-         WHERE ws.status='ready'`,
+         WHERE ws.status='ready'
+           AND IFNULL(wa.provider, 'unofficial') != 'official'`,
         (err, rows) => {
             if (err) return console.error("DB Error Re-init:", err);
 

@@ -13,6 +13,7 @@ const cron = require('node-cron');
 const bcrypt = require('bcrypt');
 const crypto = require('crypto');
 const { MessageMedia } = require('whatsapp-web.js'); // Pastikan import ini ada
+const metaCloud = require('../services/metaCloud'); // Engine WhatsApp Business Official (Meta Cloud API)
 const upload = multer({ storage: multer.memoryStorage() }); // Simpan di RAM untuk sementara
 
 const manualLogout = new Set();
@@ -603,6 +604,8 @@ router.get('/accounts', auth, async (req, res) => {
     const ownerId = await getStoreId(req.userId);
     db.query(
         `SELECT wa.id, wa.name,
+                IFNULL(wa.provider, 'unofficial') AS provider,
+                wa.display_phone_number,
                 IFNULL(ws.status,'init') AS status
          FROM whatsapp_accounts wa
          LEFT JOIN whatsapp_sessions ws 
@@ -876,6 +879,21 @@ router.post('/send/:accountId', auth, async (req, res) => {
     const { number, message } = req.body;
     
     const ownerId = await getStoreId(req.userId);
+
+    // --- DISPATCH: AKUN OFFICIAL (META CLOUD API) ---
+    try {
+        const officialAccount = await metaCloud.getOfficialAccount(accountId, ownerId);
+        if (officialAccount) {
+            const cleanTo = metaCloud.normalizeNumber(number);
+            const result = await metaCloud.sendText(officialAccount, cleanTo, message);
+            db.query(`INSERT INTO whatsapp_logs (user_id, account_id, platform, recipient_number, message, status, direction, is_read, message_id) VALUES (?, ?, 'whatsapp', ?, ?, 'success', 'outbound', 1, ?)`,
+                [ownerId, accountId, `${cleanTo}@c.us`, message, result.messageId]);
+            return res.json({ success: true, to: cleanTo, provider: 'official' });
+        }
+    } catch (e) {
+        return res.status(500).json({ message: 'Gagal kirim via Cloud API', error: metaCloud.friendlyError(e) });
+    }
+
     const sessionName = getSessionName(ownerId, accountId);
     const client = clients[sessionName];
 
@@ -929,11 +947,32 @@ router.post('/send-media/:accountId', auth, upload.single('file'), async (req, r
     const { accountId } = req.params;
     const { number, caption } = req.body;
     
+    if (!req.file) return res.status(400).json({ message: 'File tidak ditemukan' });
+
+    // --- DISPATCH: AKUN OFFICIAL (META CLOUD API) ---
+    try {
+        const officialAccount = await metaCloud.getOfficialAccount(accountId, ownerId);
+        if (officialAccount) {
+            const fileName = Date.now() + '-' + req.file.originalname.replace(/[^a-zA-Z0-9.]/g, '_');
+            const uploadDir = path.join(__dirname, '../public/uploads');
+            if (!fs.existsSync(uploadDir)) fs.mkdirSync(uploadDir, { recursive: true });
+            fs.writeFileSync(path.join(uploadDir, fileName), req.file.buffer);
+            const dbPath = `/uploads/${fileName}`;
+
+            const cleanTo = metaCloud.normalizeNumber(number);
+            const result = await metaCloud.sendMediaByUrl(officialAccount, cleanTo, dbPath, req.file.mimetype, caption || '', req.file.originalname);
+            db.query(`INSERT INTO whatsapp_logs (user_id, account_id, platform, recipient_number, message, file_path, status, direction, is_read, message_id) VALUES (?, ?, 'whatsapp', ?, ?, ?, 'success', 'outbound', 1, ?)`,
+                [ownerId, accountId, `${cleanTo}@c.us`, caption || '', dbPath, result.messageId]);
+            return res.json({ message: 'File berhasil dikirim', path: dbPath, provider: 'official' });
+        }
+    } catch (e) {
+        return res.status(500).json({ message: 'Gagal kirim file via Cloud API', error: metaCloud.friendlyError(e) });
+    }
+
     const sessionName = getSessionName(ownerId, accountId);
     const client = clients[sessionName];
 
     if (!client) return res.status(400).json({ message: 'WhatsApp belum siap' });
-    if (!req.file) return res.status(400).json({ message: 'File tidak ditemukan' });
 
     // Cek Paket User
     let packageId = 1;
@@ -1084,14 +1123,76 @@ router.post('/blast/:accountId', auth, upload.single('media'), async (req, res) 
     let numbers = [];
     try { numbers = JSON.parse(req.body.numbers); } catch(e) {}
 
+    // --- DISPATCH: BLAST VIA AKUN OFFICIAL (META CLOUD API) ---
+    let officialAccount = null;
+    try {
+        officialAccount = await metaCloud.getOfficialAccount(accountId, ownerId);
+    } catch (e) {}
+
     const sessionName = getSessionName(ownerId, accountId);
     const client = clients[sessionName];
 
-    if (!client) return res.status(400).json({ message: 'WhatsApp belum READY' });
+    if (!officialAccount && !client) return res.status(400).json({ message: 'WhatsApp belum READY' });
 
     const totalCost = numbers.length;
     const hasCredit = await deductCredit(ownerId, totalCost);
     if (!hasCredit) return res.status(402).json({ message: 'Saldo tidak cukup!' });
+
+    if (officialAccount) {
+        // Penanganan upload media untuk Cloud API (dikirim via link publik)
+        let officialMediaPath = null;
+        if (req.file) {
+            const safeName = req.file.originalname.replace(/[^a-zA-Z0-9.]/g, '_');
+            const fileName = `${Date.now()}-blast-${safeName}`;
+            const uploadDir = path.join(__dirname, '../public/uploads');
+            if (!fs.existsSync(uploadDir)) fs.mkdirSync(uploadDir, { recursive: true });
+            fs.writeFileSync(path.join(uploadDir, fileName), req.file.buffer);
+            officialMediaPath = `/uploads/${fileName}`;
+        }
+
+        res.json({ message: 'Blast dimulai (Official Cloud API)', total: numbers.length });
+
+        const io = req.app.get('io');
+        let processed = 0, successCount = 0, failedCount = 0;
+
+        for (let i = 0; i < numbers.length; i++) {
+            const cleanTo = metaCloud.normalizeNumber(numbers[i]);
+
+            // Personalisasi [nama]
+            let finalMessage = message;
+            if (finalMessage && finalMessage.match(/\[nama\]/gi)) {
+                try {
+                    const [contactRows] = await db.promise().query("SELECT name, pushname FROM whatsapp_contacts WHERE number = ? AND user_id = ? LIMIT 1", [cleanTo, ownerId]);
+                    const contactName = contactRows.length > 0 && contactRows[0].name !== 'Tanpa Nama' ? contactRows[0].name : (contactRows[0]?.pushname || "Kak");
+                    finalMessage = finalMessage.replace(/\[nama\]/gi, contactName);
+                } catch (e) {}
+            }
+
+            try {
+                let result;
+                if (officialMediaPath) {
+                    result = await metaCloud.sendMediaByUrl(officialAccount, cleanTo, officialMediaPath, req.file.mimetype, finalMessage, req.file.originalname);
+                } else {
+                    result = await metaCloud.sendText(officialAccount, cleanTo, finalMessage);
+                }
+                successCount++;
+                db.query(`INSERT INTO whatsapp_logs (user_id, account_id, platform, recipient_number, message, file_path, status, direction, message_id) VALUES (?, ?, 'whatsapp', ?, ?, ?, 'success', 'outbound', ?)`,
+                    [ownerId, accountId, cleanTo, finalMessage, officialMediaPath, result.messageId]);
+                io.emit('wa:blast-progress', { accountId, index: ++processed, total: numbers.length, number: numbers[i], status: 'success' });
+            } catch (e) {
+                failedCount++;
+                db.query(`INSERT INTO whatsapp_logs (user_id, account_id, platform, recipient_number, message, status, error_message, direction) VALUES (?, ?, 'whatsapp', ?, ?, 'failed', ?, 'outbound')`,
+                    [ownerId, accountId, cleanTo, finalMessage, metaCloud.friendlyError(e)]);
+                io.emit('wa:blast-progress', { accountId, index: ++processed, total: numbers.length, number: numbers[i], status: 'failed' });
+            }
+
+            // Cloud API resmi: cukup jeda pendek (rate limit Meta, bukan anti-banned)
+            if (i < numbers.length - 1) await new Promise(r => setTimeout(r, 1000));
+        }
+
+        io.emit('wa:blast-done', { accountId, success: successCount, failed: failedCount, total: numbers.length });
+        return;
+    }
 
     // Cek Package ID untuk Watermark & Smart Delay
     let packageId = 1; 
@@ -2123,11 +2224,18 @@ router.post('/v1/send-message', async (req, res) => {
 
         const ownerId = rows[0].user_id;
         const accountId = rows[0].account_id;
+
+        // --- DISPATCH: AKUN OFFICIAL (META CLOUD API) ---
+        let officialAccount = null;
+        try {
+            officialAccount = await metaCloud.getOfficialAccount(accountId, ownerId);
+        } catch (e) {}
+
         const sessionName = `wa_${ownerId}_${accountId}`;
         const client = clients[sessionName];
 
         // 3. Cek Status WhatsApp
-        if (!client) {
+        if (!officialAccount && !client) {
             return res.status(503).json({ status: false, message: 'Service Unavailable: WhatsApp belum discan/offline' });
         }
 
@@ -2135,6 +2243,37 @@ router.post('/v1/send-message', async (req, res) => {
         const hasCredit = await deductCredit(ownerId, 1);
         if (!hasCredit) {
             return res.status(402).json({ status: false, message: 'Payment Required: Saldo credits Anda habis' });
+        }
+
+        if (officialAccount) {
+            try {
+                const cleanTo = metaCloud.normalizeNumber(number);
+                const result = await metaCloud.sendText(officialAccount, cleanTo, message);
+
+                db.query(
+                    `INSERT INTO whatsapp_logs (user_id, account_id, platform, recipient_number, message, status, direction, message_id) VALUES (?, ?, 'whatsapp', ?, ?, 'success', 'outbound', ?)`,
+                    [ownerId, accountId, `${cleanTo}@c.us`, message, result.messageId]
+                );
+
+                if (req.app.get('io')) {
+                    req.app.get('io').emit('wa:new-message', {
+                        accountId, from: `${cleanTo}@c.us`, message: message, direction: 'outbound', status: 'success', created_at: new Date()
+                    });
+                }
+
+                return res.json({
+                    status: true,
+                    message: 'Pesan berhasil dikirim (Official Cloud API)',
+                    data: { to: cleanTo, message_id: result.messageId }
+                });
+            } catch (error) {
+                db.query('UPDATE users SET credits = credits + 1 WHERE id = ?', [ownerId]);
+                db.query(
+                    `INSERT INTO whatsapp_logs (user_id, account_id, platform, recipient_number, message, status, error_message, direction) VALUES (?, ?, 'whatsapp', ?, ?, 'failed', ?, 'outbound')`,
+                    [ownerId, accountId, number, message, metaCloud.friendlyError(error)]
+                );
+                return res.status(500).json({ status: false, message: 'Gagal mengirim pesan', error: metaCloud.friendlyError(error) });
+            }
         }
 
         try {

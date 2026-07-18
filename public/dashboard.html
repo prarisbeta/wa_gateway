@@ -148,9 +148,9 @@
                             </div>
                         </div>
                         
-                        <div class="card card-custom p-3 bg-primary text-white text-center mb-3" style="cursor:pointer;" onclick="launchWhatsAppSignup()">
+                        <div class="card card-custom p-3 bg-primary text-white text-center mb-3" style="cursor:pointer;" onclick="location.href='meta-setup.html'">
                             <h5 class="m-0"><i class="fab fa-facebook-square me-2"></i> Hubungkan WABA Official</h5>
-                            <small>Meta Cloud API (Tanpa Scan QR)</small>
+                            <small>Wizard Setup Meta Cloud API (Tanpa Scan QR) — Bisa Banyak Akun</small>
                         </div>
 
                         <div class="card card-custom p-3 btn-instagram text-center" style="cursor:pointer;" onclick="launchInstagramSignup()">
@@ -430,6 +430,24 @@
                     ? `<button class="btn btn-sm btn-danger delete-btn" data-id="${a.id}"><i class="fas fa-trash"></i></button>`
                     : '';
 
+                // AKUN OFFICIAL (META CLOUD API): tanpa scan QR, dikelola via wizard
+                if (a.provider === 'official') {
+                    const officialDelete = userRole !== 'agent'
+                        ? `<button class="btn btn-sm btn-danger" onclick="deleteOfficial(${a.id})" title="Hapus"><i class="fas fa-trash"></i></button>`
+                        : '';
+                    return `
+                        <tr>
+                            <td>#${a.id}</td>
+                            <td class="fw-bold">${a.name} <span class="badge bg-primary">OFFICIAL</span></td>
+                            <td id="status-${a.id}"><span class="badge bg-success status-badge">CLOUD API</span></td>
+                            <td class="text-end">
+                                <a href="meta-setup.html" class="btn btn-sm btn-outline-primary me-1" title="Kelola via Wizard"><i class="fas fa-cog"></i></a>
+                                ${officialDelete}
+                            </td>
+                        </tr>
+                    `;
+                }
+
                 if (a.status === 'ready') {
                     buttons = `
                         ${disconnectBtn}
@@ -503,6 +521,25 @@
 
             } catch (e) {
                 Swal.fire({ icon: 'error', title: 'Koneksi Gagal', text: 'Tidak dapat menghubungi server.' });
+            }
+        }
+
+        async function deleteOfficial(id) {
+            const confirm = await Swal.fire({
+                title: 'Hapus akun official?',
+                text: 'Akun Meta Cloud API ini akan dihapus dari sistem.',
+                icon: 'warning', showCancelButton: true, confirmButtonColor: '#d33', confirmButtonText: 'Ya, Hapus'
+            });
+            if (!confirm.isConfirmed) return;
+            const res = await fetch(`${API}/meta/accounts/${id}`, {
+                method: 'DELETE', headers: { Authorization: 'Bearer ' + token }
+            });
+            const result = await res.json();
+            if (res.ok) {
+                Swal.fire('Terhapus', result.message, 'success');
+                loadAccounts();
+            } else {
+                Swal.fire('Gagal', result.message || 'Tidak dapat menghapus.', 'error');
             }
         }
 

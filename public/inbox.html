@@ -874,6 +874,7 @@
 
         const socket = io(API);
         let selectedNumber = null, selectedAccountId = null, currentFile = null;
+        let selectedPlatform = 'whatsapp'; // 'whatsapp' | 'instagram'
         let rawChatData = [];
         let previewModal, imageModal;
         let currentModalImage = null;
@@ -1363,12 +1364,17 @@
                 const unread = chat.unread_count > 0 ? `<span class="badge rounded-pill bg-success ms-2">${chat.unread_count}</span>` : "";
                 const safeName = displayName.replace(/'/g, "\\'");
                 const activeClass = (selectedNumber === chat.recipient_number) ? 'active' : '';
-                
-                return `<div class="chat-item d-flex align-items-center ${activeClass}" 
-                        onclick="openChat('${chat.recipient_number}', '${chat.platform}', '${chat.account_id}', '${safeName}')">
-                    <div class="bg-secondary rounded-circle d-flex justify-content-center align-items-center text-white me-3" 
-                        style="width: 45px; height: 45px; font-size: 20px;">
-                        <i class="fas fa-user"></i>
+                const isIG = chat.platform === 'instagram';
+                const avatarStyle = isIG
+                    ? 'background: linear-gradient(45deg, #f09433, #dc2743, #bc1888);'
+                    : '';
+                const avatarIcon = isIG ? '<i class="fab fa-instagram"></i>' : '<i class="fas fa-user"></i>';
+
+                return `<div class="chat-item d-flex align-items-center ${activeClass}"
+                        onclick="openChat('${chat.recipient_number}', '${chat.platform || 'whatsapp'}', '${chat.account_id}', '${safeName}')">
+                    <div class="bg-secondary rounded-circle d-flex justify-content-center align-items-center text-white me-3"
+                        style="width: 45px; height: 45px; font-size: 20px; ${avatarStyle}">
+                        ${avatarIcon}
                     </div>
                     <div class="flex-grow-1 overflow-hidden">
                         <div class="d-flex justify-content-between">
@@ -1399,19 +1405,21 @@
         async function openChat(number, platform, accountId, displayName) {
             selectedNumber = number;
             selectedAccountId = accountId;
-            const isGroup = number.includes('@g.us');
-            
+            if (platform) selectedPlatform = platform; // Jaga platform saat refresh (param null)
+            const isIG = selectedPlatform === 'instagram';
+            const isGroup = !isIG && number.includes('@g.us');
+
             // Update header avatar & placeholder
             const chatHeader = document.querySelector('.chat-main .d-flex.align-items-center');
             if (chatHeader) {
                 const avatarIcon = chatHeader.querySelector('.bg-secondary');
                 if (avatarIcon) {
-                    avatarIcon.innerHTML = isGroup ? '<i class="fas fa-users"></i>' : '<i class="fas fa-user"></i>';
-                    avatarIcon.style.background = isGroup ? '#25d366' : '#6c757d';
+                    avatarIcon.innerHTML = isIG ? '<i class="fab fa-instagram"></i>' : (isGroup ? '<i class="fas fa-users"></i>' : '<i class="fas fa-user"></i>');
+                    avatarIcon.style.background = isIG ? 'linear-gradient(45deg, #f09433, #dc2743, #bc1888)' : (isGroup ? '#25d366' : '#6c757d');
                 }
             }
-            
-            document.getElementById('msgInput').placeholder = isGroup ? 'Ketik pesan ke grup...' : 'Ketik pesan...';
+
+            document.getElementById('msgInput').placeholder = isIG ? 'Balas DM Instagram...' : (isGroup ? 'Ketik pesan ke grup...' : 'Ketik pesan...');
             
             // Show chat window & set Nama Chat
             document.getElementById('welcomeScreen').classList.add('d-none');
@@ -1423,7 +1431,10 @@
             // PERBAIKAN: GANTI ID GRUP JADI NAMA ANGGOTA (PARTISIPAN)
             // ========================================================
             const numberLabel = document.getElementById('activeChatNumber');
-            if (isGroup) {
+            if (isIG) {
+                numberLabel.innerHTML = `<span class="badge" style="background: linear-gradient(45deg, #f09433, #dc2743, #bc1888); font-size:10px;"><i class="fab fa-instagram"></i> Instagram DM</span>`;
+                numberLabel.title = number;
+            } else if (isGroup) {
                 numberLabel.innerText = 'Memuat anggota grup...';
                 numberLabel.title = '';
                 
@@ -2074,6 +2085,10 @@
         }
 
         async function confirmSendFile() {
+            if (selectedPlatform === 'instagram') {
+                previewModal.hide();
+                return alert('Kirim file ke DM Instagram belum didukung. Gunakan pesan teks.');
+            }
             const formData = new FormData();
             formData.append('file', currentFile);
             formData.append('number', selectedNumber);
@@ -2118,19 +2133,29 @@
                 cancelReply(); // Tutup box preview setelah dikirim
             }
 
-            
+
             try {
-                const res = await fetch(`${API}/wa/send/${selectedAccountId}`, {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
-                    body: JSON.stringify({ number: selectedNumber, message: msgToKirim }) // Gunakan msgToKirim
-                });
-                
+                let res;
+                if (selectedPlatform === 'instagram') {
+                    // Balas DM Instagram via Meta Graph API
+                    res = await fetch(`${API}/instagram/send`, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
+                        body: JSON.stringify({ ig_user_id: selectedNumber, message: msgToKirim, account_id: selectedAccountId })
+                    });
+                } else {
+                    res = await fetch(`${API}/wa/send/${selectedAccountId}`, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
+                        body: JSON.stringify({ number: selectedNumber, message: msgToKirim }) // Gunakan msgToKirim
+                    });
+                }
+
                 if (res.ok) {
                     // --- FITUR AUTO REFRESH ---
                     // 1. Refresh kotak obrolan (chat window)
                     const currentName = document.getElementById('activeChatName').innerText;
-                    openChat(selectedNumber, 'whatsapp', selectedAccountId, currentName);
+                    openChat(selectedNumber, selectedPlatform, selectedAccountId, currentName);
                     
                     // 2. Refresh daftar list di sidebar kiri agar pesan naik ke paling atas
                     loadChatList();
@@ -2156,7 +2181,7 @@
         // Socket Events
         socket.on('wa:new-message', (data) => {
             if (selectedNumber === data.from && selectedAccountId == data.accountId) {
-                openChat(selectedNumber, 'whatsapp', selectedAccountId, document.getElementById('activeChatName').innerText);
+                openChat(selectedNumber, selectedPlatform, selectedAccountId, document.getElementById('activeChatName').innerText);
             } else {
                 loadChatList();
             }

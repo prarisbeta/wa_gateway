@@ -1,0 +1,451 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Wizard Setup WhatsApp Business Official (Meta Cloud API)</title>
+    <link rel="icon" type="image/x-icon" href="/favicon.ico">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        body { background-color: #f8f9fa; font-family: 'Segoe UI', sans-serif; overflow-x: hidden; }
+        #wrapper { display: flex; }
+        #sidebar-wrapper {
+            min-height: 100vh; width: 250px; background-color: #fff;
+            border-right: 1px solid #dee2e6; transition: margin .25s ease-out; flex-shrink: 0;
+        }
+        #sidebar-wrapper .sidebar-heading { padding: 1rem; font-weight: bold; }
+        #sidebar-wrapper .list-group-item { border: none; padding: 12px 20px; color: #555; }
+        #sidebar-wrapper .list-group-item.active { background-color: #e8f5e9; color: #128c7e; border-left: 4px solid #128c7e; font-weight: 600; }
+        #page-content-wrapper { width: 100%; }
+        body.sb-sidenav-toggled #sidebar-wrapper { margin-left: -250px; }
+        @media (max-width: 768px) {
+            #sidebar-wrapper { margin-left: -250px; position: fixed; z-index: 1050; }
+            body.sb-sidenav-toggled #sidebar-wrapper { margin-left: 0; }
+        }
+        .card-custom { border: none; border-radius: 12px; box-shadow: 0 2px 10px rgba(0,0,0,0.05); }
+        .step-circle {
+            width: 36px; height: 36px; border-radius: 50%; background: #dee2e6; color: #555;
+            display: inline-flex; align-items: center; justify-content: center; font-weight: bold;
+        }
+        .step-item.active .step-circle { background: #128c7e; color: #fff; }
+        .step-item.done .step-circle { background: #25d366; color: #fff; }
+        .step-item { text-align: center; flex: 1; font-size: 12px; }
+        .step-line { flex: 1; height: 3px; background: #dee2e6; margin-top: 17px; }
+        .wizard-step { display: none; }
+        .wizard-step.active { display: block; }
+        .copy-box { background: #f1f3f5; border: 1px dashed #adb5bd; border-radius: 8px; padding: 10px 14px; font-family: monospace; font-size: 13px; word-break: break-all; cursor: pointer; }
+        .copy-box:hover { background: #e9ecef; }
+        .guide-list li { margin-bottom: 8px; }
+    </style>
+</head>
+<body>
+    <div class="d-flex" id="wrapper">
+        <div id="sidebar-wrapper">
+            <div class="sidebar-heading"><img src="img/logo-sebar-pesan.png" width="200" title="logo sebarpesan" /></div>
+            <div class="list-group list-group-flush">
+                <div class="text-center p-3"><i class="fas fa-spinner fa-spin"></i> Loading...</div>
+            </div>
+        </div>
+
+        <div id="page-content-wrapper">
+            <nav class="navbar navbar-expand-lg navbar-light bg-white border-bottom px-3">
+                <button class="btn btn-sm btn-outline-secondary" id="menu-toggle"><i class="fas fa-bars"></i></button>
+                <div class="ms-auto d-flex align-items-center gap-3">
+                    <a href="dashboard.html" class="text-decoration-none text-secondary"><i class="fas fa-arrow-left me-1"></i> Kembali ke Dashboard</a>
+                </div>
+            </nav>
+
+            <div class="container-fluid px-4 py-4" style="max-width: 980px;">
+                <h3 class="mb-1"><i class="fab fa-whatsapp text-success me-2"></i>Wizard Setup WhatsApp Business Official</h3>
+                <p class="text-muted mb-4">Hubungkan nomor WhatsApp Business API resmi (Meta Cloud API) — tanpa scan QR, tanpa risiko banned. Anda bisa menghubungkan <b>lebih dari satu akun</b>.</p>
+
+                <!-- STEP INDICATOR -->
+                <div class="d-flex align-items-start mb-4" id="stepIndicator">
+                    <div class="step-item active" data-step="1"><div class="step-circle">1</div><div class="mt-1">Metode</div></div>
+                    <div class="step-line"></div>
+                    <div class="step-item" data-step="2"><div class="step-circle">2</div><div class="mt-1">Kredensial</div></div>
+                    <div class="step-line"></div>
+                    <div class="step-item" data-step="3"><div class="step-circle">3</div><div class="mt-1">Webhook</div></div>
+                    <div class="step-line"></div>
+                    <div class="step-item" data-step="4"><div class="step-circle">4</div><div class="mt-1">Test & Selesai</div></div>
+                </div>
+
+                <!-- ================= STEP 1: PILIH METODE ================= -->
+                <div class="wizard-step active" id="step-1">
+                    <div class="row g-3">
+                        <div class="col-md-6">
+                            <div class="card card-custom p-4 h-100">
+                                <h5><i class="fab fa-facebook-square text-primary me-2"></i>Metode Otomatis</h5>
+                                <p class="text-muted small">Login dengan Facebook (Embedded Signup). Cocok jika WABA Anda dikelola lewat Business Manager dan Anda ingin proses instan.</p>
+                                <button class="btn btn-primary mt-auto" onclick="launchWhatsAppSignup()">
+                                    <i class="fab fa-facebook me-1"></i> Login dengan Facebook
+                                </button>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="card card-custom p-4 h-100 border border-success">
+                                <h5><i class="fas fa-key text-success me-2"></i>Metode Manual (Disarankan)</h5>
+                                <p class="text-muted small">Masukkan sendiri WABA ID, Phone Number ID, dan Access Token dari Meta Developer Dashboard. Cocok untuk token permanen (System User).</p>
+                                <button class="btn btn-success mt-auto" onclick="goToStep(2)">
+                                    <i class="fas fa-arrow-right me-1"></i> Lanjut Setup Manual
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="card card-custom p-4 mt-4">
+                        <h6 class="fw-bold"><i class="fas fa-info-circle text-info me-2"></i>Yang Anda butuhkan sebelum mulai (metode manual):</h6>
+                        <ol class="guide-list small text-muted mb-0">
+                            <li>Akun <b>Meta for Developers</b> (<a href="https://developers.facebook.com" target="_blank">developers.facebook.com</a>) dan sebuah <b>App</b> bertipe Business.</li>
+                            <li>Produk <b>WhatsApp</b> sudah ditambahkan ke App tersebut (menu Add Product &rarr; WhatsApp).</li>
+                            <li><b>WABA ID</b> &amp; <b>Phone Number ID</b>: lihat di App Dashboard &rarr; WhatsApp &rarr; API Setup.</li>
+                            <li><b>Access Token permanen</b>: buat System User di <a href="https://business.facebook.com/settings" target="_blank">Business Settings</a> &rarr; System Users &rarr; Generate Token dengan izin <code>whatsapp_business_messaging</code> dan <code>whatsapp_business_management</code>.</li>
+                            <li>Nomor telepon yang sudah terverifikasi di WABA Anda.</li>
+                        </ol>
+                    </div>
+                </div>
+
+                <!-- ================= STEP 2: KREDENSIAL ================= -->
+                <div class="wizard-step" id="step-2">
+                    <div class="card card-custom p-4">
+                        <h5 class="mb-3">Masukkan Kredensial Meta Cloud API</h5>
+                        <div class="row g-3">
+                            <div class="col-md-6">
+                                <label class="form-label fw-bold">Nama Akun (bebas)</label>
+                                <input type="text" id="inpName" class="form-control" placeholder="Contoh: CS Toko Utama">
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label fw-bold">WABA ID <span class="text-danger">*</span></label>
+                                <input type="text" id="inpWabaId" class="form-control" placeholder="WhatsApp Business Account ID">
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label fw-bold">Phone Number ID <span class="text-danger">*</span></label>
+                                <input type="text" id="inpPhoneId" class="form-control" placeholder="ID nomor telepon (bukan nomor HP)">
+                                <small class="text-muted">Lihat di App Dashboard &rarr; WhatsApp &rarr; API Setup.</small>
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label fw-bold">Access Token <span class="text-danger">*</span></label>
+                                <input type="password" id="inpToken" class="form-control" placeholder="EAAG... (token permanen disarankan)">
+                                <small class="text-muted">Token disimpan terenkripsi di server Anda sendiri.</small>
+                            </div>
+                        </div>
+                        <div class="d-flex justify-content-between mt-4">
+                            <button class="btn btn-outline-secondary" onclick="goToStep(1)"><i class="fas fa-arrow-left me-1"></i> Kembali</button>
+                            <button class="btn btn-success" id="btnVerify" onclick="verifyAndSave()">
+                                <i class="fas fa-check-circle me-1"></i> Verifikasi & Simpan
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- ================= STEP 3: WEBHOOK ================= -->
+                <div class="wizard-step" id="step-3">
+                    <div class="card card-custom p-4">
+                        <h5 class="mb-1">Konfigurasi Webhook <span class="badge bg-success">Akun Tersimpan ✔</span></h5>
+                        <p class="text-muted small">Agar pesan masuk muncul di Inbox secara realtime, daftarkan webhook berikut di Meta App Dashboard &rarr; WhatsApp &rarr; Configuration &rarr; Webhook.</p>
+
+                        <label class="form-label fw-bold mt-2">Callback URL <small class="text-muted">(klik untuk salin)</small></label>
+                        <div class="copy-box" id="boxWebhookUrl" onclick="copyText(this)">-</div>
+
+                        <label class="form-label fw-bold mt-3">Verify Token <small class="text-muted">(klik untuk salin)</small></label>
+                        <div class="copy-box" id="boxVerifyToken" onclick="copyText(this)">-</div>
+
+                        <div class="alert alert-info small mt-3 mb-0">
+                            <b>Langkah di Meta Dashboard:</b>
+                            <ol class="mb-0">
+                                <li>Buka App Dashboard &rarr; WhatsApp &rarr; <b>Configuration</b>.</li>
+                                <li>Klik <b>Edit</b> pada bagian Webhook, tempelkan Callback URL &amp; Verify Token di atas, lalu klik <b>Verify and Save</b>.</li>
+                                <li>Pada <b>Webhook fields</b>, klik Manage dan <b>Subscribe</b> ke field <code>messages</code>.</li>
+                            </ol>
+                        </div>
+                        <div class="alert alert-warning small mt-2 mb-0" id="webhookAutoNote" style="display:none;">
+                            ✅ Aplikasi sudah otomatis ter-subscribe ke WABA Anda. Jika memakai App milik SebarPesan, webhook sudah aktif tanpa langkah tambahan.
+                        </div>
+
+                        <div class="d-flex justify-content-between mt-4">
+                            <button class="btn btn-outline-secondary" onclick="goToStep(2)"><i class="fas fa-arrow-left me-1"></i> Kembali</button>
+                            <button class="btn btn-success" onclick="goToStep(4)">Lanjut <i class="fas fa-arrow-right ms-1"></i></button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- ================= STEP 4: TEST ================= -->
+                <div class="wizard-step" id="step-4">
+                    <div class="card card-custom p-4">
+                        <h5 class="mb-3">Kirim Pesan Uji Coba</h5>
+                        <p class="text-muted small">Masukkan nomor WhatsApp Anda sendiri untuk memastikan koneksi berhasil. <b>Catatan:</b> jika App masih mode Development, nomor tujuan harus terdaftar sebagai penerima uji coba di Meta Dashboard.</p>
+                        <div class="row g-3">
+                            <div class="col-md-6">
+                                <label class="form-label fw-bold">Nomor Tujuan</label>
+                                <input type="text" id="inpTestNumber" class="form-control" placeholder="08123456789">
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label fw-bold">Pesan</label>
+                                <input type="text" id="inpTestMessage" class="form-control" value="Halo! Setup Meta Cloud API berhasil ✅">
+                            </div>
+                        </div>
+                        <div class="d-flex justify-content-between mt-4">
+                            <button class="btn btn-outline-secondary" onclick="goToStep(3)"><i class="fas fa-arrow-left me-1"></i> Kembali</button>
+                            <div>
+                                <button class="btn btn-outline-success me-2" onclick="sendTest()"><i class="fas fa-paper-plane me-1"></i> Kirim Test</button>
+                                <button class="btn btn-success" onclick="finishWizard()"><i class="fas fa-flag-checkered me-1"></i> Selesai</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- ================= DAFTAR AKUN OFFICIAL ================= -->
+                <div class="card card-custom mt-5">
+                    <div class="card-body">
+                        <h5 class="mb-3"><i class="fas fa-list me-2"></i>Akun Official Terhubung</h5>
+                        <div class="table-responsive">
+                            <table class="table table-hover align-middle">
+                                <thead class="table-light">
+                                    <tr>
+                                        <th>Nama</th>
+                                        <th>Nomor</th>
+                                        <th>Phone Number ID</th>
+                                        <th>Verify Token</th>
+                                        <th class="text-end">Aksi</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="officialList">
+                                    <tr><td colspan="5" class="text-center text-muted">Memuat...</td></tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    <script src="js/sidebar.js"></script>
+    <script async defer crossorigin="anonymous" src="https://connect.facebook.net/en_US/sdk.js"></script>
+    <script>
+        document.getElementById("menu-toggle").addEventListener("click", function (e) {
+            e.preventDefault();
+            document.body.classList.toggle("sb-sidenav-toggled");
+        });
+
+        const API = '';
+        const token = localStorage.getItem('token');
+        if (!token) location.href = 'login.html';
+
+        let currentStep = 1;
+        let savedAccount = null; // hasil verifikasi & simpan (id, verify token, dsb)
+
+        // ============ FACEBOOK SDK (EMBEDDED SIGNUP) ============
+        window.fbAsyncInit = function() {
+            FB.init({ appId: '1709169130492317', autoLogAppEvents: true, xfbml: true, version: 'v19.0' });
+        };
+
+        function launchWhatsAppSignup() {
+            if (typeof FB === 'undefined') {
+                return Swal.fire('Gagal', 'Facebook SDK belum termuat. Coba refresh halaman atau gunakan metode manual.', 'error');
+            }
+            FB.login(function(response) {
+                if (response.authResponse) {
+                    saveMetaAccount(response.authResponse.accessToken);
+                } else {
+                    Swal.fire('Dibatalkan', 'Anda membatalkan otorisasi Facebook.', 'info');
+                }
+            }, {
+                scope: 'business_management,whatsapp_business_management,whatsapp_business_messaging',
+                extras: { feature: 'whatsapp_embedded_signup', version: 2, sessionInfoVersion: 2, setup: {} }
+            });
+        }
+
+        async function saveMetaAccount(accessToken) {
+            Swal.fire({ title: 'Menyinkronkan Meta...', html: 'Mengambil WABA & Nomor Telepon...', allowOutsideClick: false, didOpen: () => Swal.showLoading() });
+            try {
+                const res = await fetch(`${API}/meta/connect-embedded`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
+                    body: JSON.stringify({ access_token: accessToken })
+                });
+                const result = await res.json();
+                if (res.ok) {
+                    Swal.fire('Berhasil!', result.message, 'success');
+                    loadOfficialAccounts();
+                    goToStep(4);
+                } else {
+                    Swal.fire('Gagal', result.message, 'error');
+                }
+            } catch (e) {
+                Swal.fire('Error', 'Kesalahan server', 'error');
+            }
+        }
+
+        // ============ WIZARD NAVIGATION ============
+        function goToStep(step) {
+            currentStep = step;
+            document.querySelectorAll('.wizard-step').forEach(el => el.classList.remove('active'));
+            document.getElementById(`step-${step}`).classList.add('active');
+            document.querySelectorAll('#stepIndicator .step-item').forEach(el => {
+                const s = parseInt(el.dataset.step);
+                el.classList.toggle('active', s === step);
+                el.classList.toggle('done', s < step);
+            });
+            if (step === 3) loadWebhookInfo();
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        // ============ STEP 2: VERIFIKASI & SIMPAN ============
+        async function verifyAndSave() {
+            const name = document.getElementById('inpName').value.trim();
+            const waba_id = document.getElementById('inpWabaId').value.trim();
+            const phone_number_id = document.getElementById('inpPhoneId').value.trim();
+            const access_token = document.getElementById('inpToken').value.trim();
+
+            if (!waba_id || !phone_number_id || !access_token) {
+                return Swal.fire('Perhatian', 'WABA ID, Phone Number ID, dan Access Token wajib diisi.', 'warning');
+            }
+
+            Swal.fire({ title: 'Memverifikasi...', html: 'Menghubungi server Meta untuk validasi kredensial...', allowOutsideClick: false, didOpen: () => Swal.showLoading() });
+
+            try {
+                const res = await fetch(`${API}/meta/accounts`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
+                    body: JSON.stringify({ name, waba_id, phone_number_id, access_token })
+                });
+                const result = await res.json();
+
+                if (res.ok && result.success) {
+                    savedAccount = result.account;
+                    Swal.fire('Terverifikasi!', `Nomor <b>${result.account.display_phone_number}</b> (${result.account.verified_name || '-'}) berhasil dihubungkan.`, 'success');
+                    document.getElementById('webhookAutoNote').style.display = result.account.webhook_subscribed ? 'block' : 'none';
+                    loadOfficialAccounts();
+                    goToStep(3);
+                } else {
+                    Swal.fire('Verifikasi Gagal', result.message || 'Kredensial tidak valid.', 'error');
+                }
+            } catch (e) {
+                Swal.fire('Error', 'Tidak dapat menghubungi server.', 'error');
+            }
+        }
+
+        // ============ STEP 3: WEBHOOK INFO ============
+        async function loadWebhookInfo() {
+            try {
+                const res = await fetch(`${API}/meta/webhook-info`, { headers: { Authorization: 'Bearer ' + token } });
+                const info = await res.json();
+                document.getElementById('boxWebhookUrl').innerText = info.webhook_url;
+                // Prioritaskan verify token unik milik akun yang baru disimpan
+                document.getElementById('boxVerifyToken').innerText =
+                    (savedAccount && savedAccount.webhook_verify_token) || info.global_verify_token;
+            } catch (e) {
+                document.getElementById('boxWebhookUrl').innerText = location.origin + '/meta/webhook';
+            }
+        }
+
+        function copyText(el) {
+            navigator.clipboard.writeText(el.innerText).then(() => {
+                Swal.fire({ toast: true, position: 'top-end', icon: 'success', title: 'Disalin!', showConfirmButton: false, timer: 1200 });
+            });
+        }
+
+        // ============ STEP 4: TEST ============
+        async function sendTest() {
+            if (!savedAccount) {
+                // Jika lewat jalur embedded / akun lama: pakai akun official terakhir
+                const accounts = await fetchOfficialAccounts();
+                if (!accounts.length) return Swal.fire('Perhatian', 'Belum ada akun official. Selesaikan Step 2 dulu.', 'warning');
+                savedAccount = { id: accounts[0].id };
+            }
+            const number = document.getElementById('inpTestNumber').value.trim();
+            const message = document.getElementById('inpTestMessage').value.trim();
+            if (!number) return Swal.fire('Perhatian', 'Isi nomor tujuan test.', 'warning');
+
+            Swal.fire({ title: 'Mengirim...', allowOutsideClick: false, didOpen: () => Swal.showLoading() });
+            try {
+                const res = await fetch(`${API}/meta/accounts/${savedAccount.id}/test`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
+                    body: JSON.stringify({ number, message })
+                });
+                const result = await res.json();
+                if (res.ok && result.success) {
+                    Swal.fire('Terkirim! 🎉', 'Cek WhatsApp Anda. Setup Meta Cloud API selesai.', 'success');
+                } else {
+                    Swal.fire('Gagal', result.message || 'Pesan tidak terkirim.', 'error');
+                }
+            } catch (e) {
+                Swal.fire('Error', 'Tidak dapat menghubungi server.', 'error');
+            }
+        }
+
+        function finishWizard() {
+            Swal.fire({
+                icon: 'success',
+                title: 'Setup Selesai!',
+                html: 'Akun WhatsApp Official Anda siap dipakai untuk <b>Blast</b>, <b>Inbox</b>, <b>Auto Reply</b>, dan <b>REST API</b>.',
+                confirmButtonText: 'Ke Dashboard'
+            }).then(() => location.href = 'dashboard.html');
+        }
+
+        // ============ LIST AKUN OFFICIAL ============
+        async function fetchOfficialAccounts() {
+            const res = await fetch(`${API}/meta/accounts`, { headers: { Authorization: 'Bearer ' + token } });
+            if (!res.ok) return [];
+            return await res.json();
+        }
+
+        async function loadOfficialAccounts() {
+            const listEl = document.getElementById('officialList');
+            try {
+                const accounts = await fetchOfficialAccounts();
+                if (!accounts.length) {
+                    listEl.innerHTML = '<tr><td colspan="5" class="text-center text-muted">Belum ada akun official. Ikuti wizard di atas untuk menghubungkan.</td></tr>';
+                    return;
+                }
+                listEl.innerHTML = accounts.map(a => `
+                    <tr>
+                        <td class="fw-bold">${a.name} <span class="badge bg-primary ms-1">OFFICIAL</span></td>
+                        <td>${a.display_phone_number || '-'}</td>
+                        <td><code>${a.phone_number_id}</code></td>
+                        <td><code class="small">${a.webhook_verify_token || '-'}</code></td>
+                        <td class="text-end">
+                            <button class="btn btn-sm btn-outline-success me-1" title="Test kirim" onclick="testAccount(${a.id})"><i class="fas fa-paper-plane"></i></button>
+                            <button class="btn btn-sm btn-outline-danger" title="Hapus" onclick="deleteAccount(${a.id})"><i class="fas fa-trash"></i></button>
+                        </td>
+                    </tr>
+                `).join('');
+            } catch (e) {
+                listEl.innerHTML = '<tr><td colspan="5" class="text-center text-danger">Gagal memuat data.</td></tr>';
+            }
+        }
+
+        function testAccount(id) {
+            savedAccount = { id };
+            goToStep(4);
+        }
+
+        async function deleteAccount(id) {
+            const confirm = await Swal.fire({
+                title: 'Hapus akun official?',
+                text: 'Riwayat chat tetap tersimpan, tetapi akun tidak bisa dipakai mengirim lagi.',
+                icon: 'warning', showCancelButton: true, confirmButtonColor: '#d33', confirmButtonText: 'Ya, Hapus'
+            });
+            if (!confirm.isConfirmed) return;
+
+            const res = await fetch(`${API}/meta/accounts/${id}`, {
+                method: 'DELETE', headers: { Authorization: 'Bearer ' + token }
+            });
+            const result = await res.json();
+            if (res.ok) {
+                Swal.fire('Terhapus', result.message, 'success');
+                loadOfficialAccounts();
+            } else {
+                Swal.fire('Gagal', result.message || 'Tidak dapat menghapus akun.', 'error');
+            }
+        }
+
+        document.addEventListener('DOMContentLoaded', loadOfficialAccounts);
+    </script>
+</body>
+</html>
